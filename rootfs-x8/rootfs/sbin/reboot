@@ -1,0 +1,15 @@
+#!/bin/sh
+# Graceful reboot helper for X8, mirrors MiyooCFW shutdownOS(false).
+LOG=/x8-reboot.log
+
+read up _ < /proc/uptime
+/bin/sync
+echo "x8-reboot: sync done, uptime=$up" >> "$LOG"
+echo "<6>x8-reboot: sync done, remounting / read-only" > /dev/kmsg
+if /bin/busybox mount -o remount,ro / 2>/dev/null; then
+    echo "<6>x8-reboot: / is read-only, rebooting" > /dev/kmsg
+else
+    echo "<3>x8-reboot: remount / ro failed, rebooting anyway" > /dev/kmsg
+fi
+/bin/sync
+exec /bin/busybox reboot -f

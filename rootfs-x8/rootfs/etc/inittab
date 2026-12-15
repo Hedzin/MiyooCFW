@@ -1,0 +1,4 @@
+# /etc/inittab for X8 (MiyooCFW-style frontend respawn)
+::sysinit:/etc/init.d/rcS
+tty1::respawn:/etc/main
+ttyGS0::respawn:/bin/sh

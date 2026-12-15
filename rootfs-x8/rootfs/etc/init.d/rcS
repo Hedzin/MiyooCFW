@@ -1,0 +1,64 @@
+#!/bin/sh
+export PATH=/bin:/sbin
+
+mkdir -p /proc /sys /dev /tmp /mnt /boot
+
+mount -t proc proc /proc 2>/dev/null
+mount -t sysfs sysfs /sys 2>/dev/null
+if ! mountpoint -q /dev; then
+    mount -t devtmpfs devtmpfs /dev 2>/dev/null
+fi
+# Keep /tmp volatile like MiyooCFW (resets /tmp/frontend.active on boot).
+if ! mountpoint -q /tmp; then
+    mount -t tmpfs -o size=2m,mode=1777 tmpfs /tmp 2>/dev/null
+fi
+# FAT boot partition (kernel/DTB/extlinux, options.cfg) read-only at /boot.
+if [ -b /dev/mmcblk1p1 ] && ! mountpoint -q /boot; then
+    mount -t vfat -o ro,exec /dev/mmcblk1p1 /boot 2>/dev/null
+fi
+
+echo '<6>X8ROOT: mounts done, setting up USB CDC-ACM gadget' > /dev/kmsg
+
+# give deferred probe (phy + musb) time to settle
+sleep 3
+mkdir -p /sys/kernel/config
+mount -t configfs configfs /sys/kernel/config 2>/dev/null
+
+g=/sys/kernel/config/usb_gadget/g1
+mkdir -p "$g" "$g/strings/0x409" "$g/functions/acm.GS0" "$g/configs/c.1"
+echo 0x1d6b > "$g/idVendor"
+echo 0x0104 > "$g/idProduct"
+echo X8 > "$g/strings/0x409/manufacturer"
+echo 'X8 CDC ACM' > "$g/strings/0x409/product"
+echo 123456 > "$g/strings/0x409/serialnumber"
+ln -s "$g/functions/acm.GS0" "$g/configs/c.1/acm.GS0"
+
+i=0
+udc=''
+while [ "$i" -lt 30 ]; do
+    udc=$(ls /sys/class/udc/ 2>/dev/null | head -1)
+    [ -n "$udc" ] && break
+    i=$((i + 1))
+    sleep 1
+done
+echo "<6>X8ROOT: udc candidates: $(ls /sys/class/udc/ 2>/dev/null)" > /dev/kmsg
+if [ -z "$udc" ]; then
+    echo '<3>X8ROOT: no USB device controller available' > /dev/kmsg
+    exit 1
+fi
+if ! echo "$udc" > "$g/UDC"; then
+    echo '<3>X8ROOT: USB gadget binding failed' > /dev/kmsg
+    exit 1
+fi
+echo "<6>X8ROOT: USB gadget bound to $udc" > /dev/kmsg
+
+i=0
+while [ ! -c /dev/ttyGS0 ] && [ "$i" -lt 50 ]; do
+    i=$((i + 1))
+    sleep 1
+done
+if [ -c /dev/ttyGS0 ]; then
+    echo '<6>X8ROOT: ttyGS0 ready' > /dev/kmsg
+else
+    echo '<3>X8ROOT: ttyGS0 NOT found' > /dev/kmsg
+fi

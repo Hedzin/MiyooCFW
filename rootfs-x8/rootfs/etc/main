@@ -1,0 +1,66 @@
+#!/bin/sh
+# X8 frontend launcher, adapted from MiyooCFW /etc/main.
+# Keep the HOME/BOOTDIR/OPTIONS_CFG/autoexec.sh/frontend.active conventions.
+
+HOME=/mnt
+ROMS=/roms
+BOOTDIR=/boot
+export HOME ROMS BOOTDIR
+SDL_NOMOUSE=1
+SDL_NOKEYBOARD=1
+export SDL_NOMOUSE SDL_NOKEYBOARD
+
+START="$HOME/autoexec.sh"
+OPTIONS_CFG="$BOOTDIR/options.cfg"
+LOGS=/dev/null
+GMENU2X_LOGS=/dev/null
+
+if [ -r "$OPTIONS_CFG" ]; then
+    grep -sq DEBUG=1 "$OPTIONS_CFG" && LOGS=/mnt/log.txt
+    grep -sq DEBUG_GMENU2X=1 "$OPTIONS_CFG" && GMENU2X_LOGS=/mnt/log_gmenu2x.txt
+    grep -sq DEBUG=1 "$OPTIONS_CFG" && GMENU2X_LOGS=/mnt/log_gmenu2x.txt
+fi
+
+# Restore last brightness saved by GMenu2X (MiyooCFW convention: 1..10).
+if [ -r "$HOME/.backlight.conf" ] && [ -w /sys/class/backlight/backlight/brightness ]; then
+    lid=$(/bin/busybox cat "$HOME/.backlight.conf" 2>/dev/null)
+    case "$lid" in
+        ''|*[!0-9]*) lid=7 ;;
+    esac
+    [ "$lid" -lt 1 ] && lid=1
+    [ "$lid" -gt 10 ] && lid=10
+    echo "$lid" > /sys/class/backlight/backlight/brightness
+fi
+
+/bin/busybox mkdir -p /mnt /tmp
+
+# Optional user hook, same convention as MiyooCFW autoexec.sh.
+if [ -x "$START" ] && [ ! -e /tmp/frontend.active ]; then
+    echo "Starting $START" >> "$LOGS"
+    . "$START" >> "$LOGS" 2>&1
+fi
+
+# Detach fbcon from /dev/fb0 so late kernel/console messages cannot draw over
+# the directly rendered GMenu2X surface (SDL runs with SDL_NOKEYBOARD/NOMOUSE).
+for v in /sys/class/vtconsole/vtcon*; do
+    if [ -w "$v/bind" ]; then
+        echo 0 > "$v/bind" 2>/dev/null
+    fi
+done
+
+if [ -x "$HOME/gmenu2x/gmenu2x" ]; then
+    echo "Starting GMenu2X" >> "$LOGS"
+    cd "$HOME/gmenu2x" || exit 1
+    if [ "$GMENU2X_LOGS" != "/dev/null" ]; then
+        ./gmenu2x >> "$GMENU2X_LOGS" 2>&1
+    else
+        ./gmenu2x >/dev/null 2>&1
+    fi
+    echo "GMenu2X exited ($?)" >> "$LOGS"
+else
+    echo "GMenu2X not found at $HOME/gmenu2x/gmenu2x" >> "$LOGS"
+fi
+
+/bin/busybox touch /tmp/frontend.active
+/bin/busybox sleep 2
+exit 0

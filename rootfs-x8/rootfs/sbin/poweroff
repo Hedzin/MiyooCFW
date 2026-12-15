@@ -1,0 +1,17 @@
+#!/bin/sh
+# Graceful poweroff helper for X8, invoked by kernel orderly_poweroff().
+# Mirrors MiyooCFW shutdownOS(): flush filesystems, remount root read-only,
+# then request RB_POWER_OFF (the kernel driver pulls the MCU power latch low).
+LOG=/x8-shutdown.log
+
+read up _ < /proc/uptime
+/bin/sync
+echo "x8-shutdown: sync done, uptime=$up" >> "$LOG"
+echo "<6>x8-shutdown: sync done, remounting / read-only" > /dev/kmsg
+if /bin/busybox mount -o remount,ro / 2>/dev/null; then
+    echo "<6>x8-shutdown: / is read-only, powering off" > /dev/kmsg
+else
+    echo "<3>x8-shutdown: remount / ro failed, powering off anyway" > /dev/kmsg
+fi
+/bin/sync
+exec /bin/busybox poweroff -f
