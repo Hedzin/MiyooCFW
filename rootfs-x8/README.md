@@ -18,3 +18,46 @@ conventions.
 
 Buildroot integration for the full X8 image is still to be wired up; these
 files match the deployed X8 rootfs on kernel 6.12 #28.
+
+## Building rootfs and SD image (WSL/Linux)
+
+`build-rootfs.sh` assembles a clean staging tree from the repository overlay,
+the static BusyBox, the prebuilt runtime libraries and the current GMenu2X_X8
+binary/data, then writes:
+
+- `x8-rootfs.tar.gz` — staging tree for updates over COM10;
+- `x8-rootfs.ext4` and `.gz` — 320 MiB ext4 image labelled `X8ROOTFS`;
+- `x8-rootfs.manifest.txt` — modes, SHA-256 hashes, symlinks and directories.
+
+Inputs can be overridden with `X8_DEPLOY_DIR`, `X8_BUSYBOX`,
+`X8_GMENU2X_SRC`, `X8_OUT_DIR`, `X8_ROOTFS_SIZE_MB`.
+The staging data (`lib/`, `usr/lib/`, `usr/share/gmenu2x`, font and
+`mnt/gmenu2x/gmenu2x`) comes from `X8_DEPLOY_DIR` (default `/root/x8-deploy`),
+the BusyBox binary from `/root/busybox-1.36.1/busybox`; GMenu2X config,
+`input.conf` and Russian translation are taken from the checked-out
+`GMenu2X_X8` submodule.
+
+`build-sd-image.sh` creates a complete 1345 MiB SD image with the proven X8
+layout:
+
+- U-Boot SD payload (`u-boot-sunxi-with-spl-x8-sd.bin`) at byte offset 8192;
+- p1 `X8BOOT` FAT32 (1 MiB..1025 MiB): `zImage`, `suniv-f1c100s-x8.dtb`,
+  `extlinux/extlinux.conf` (direct `root=/dev/mmcblk1p2 rootwait rw`);
+- p2 ext4 `X8ROOTFS` (1025 MiB..1345 MiB): rootfs from `build-rootfs.sh`.
+
+Outputs: raw `x8-sd.img`, compressed `x8-sd.img.gz`, `x8-boot.fat`,
+`sfdisk-layout.txt`, `SHA256SUMS`. Input paths can be overridden with
+`X8_ROOTFS_IMG`, `X8_UBOOT`, `X8_BOOT_DIR`, `X8_EXTLINUX`, `X8_SD_OUT_DIR`.
+
+Run in WSL (requires root for `mke2fs -d`; `dosfstools` and `mtools` installed):
+
+```sh
+bash rootfs-x8/build-rootfs.sh
+bash rootfs-x8/build-sd-image.sh
+```
+
+The resulting image uses the currently verified kernel/DTB
+(`artifacts/boot-linux/pwm-backlight-r28-1khz`) and can be written to an SD
+card with any raw-image writer (Win32DiskImager/Rufus on Windows, or
+`dd if=x8-sd.img of=/dev/sdX bs=4M conv=fsync` on Linux).  The first 1.41 GB
+match the existing working card layout; do not write to a smaller card.
