@@ -27,13 +27,19 @@ chmod 700 "$STAGE/root"
 # --- BusyBox + applets ---
 cp "$BUSYBOX" "$STAGE/bin/busybox"
 chmod 755 "$STAGE/bin/busybox"
-for a in ash awk basename busybox cat chmod chroot clear cp cut date dd depmod devmem \
+for a in ash awk basename cat chmod chroot clear cp cut date dd depmod devmem \
          dirname dmesg echo env expr false find free getty grep gzip halt head hexdump \
          hostname id insmod kill ln ls mdev mkdir mknod modprobe more mount mountpoint \
          mv pidof poweroff printf ps readlink reboot realpath rm sed sh sleep sort stty \
          switch_root sync tail tar test touch tr true umount uname uniq vi watch wc xargs; do
+    [ "$a" = "busybox" ] && continue
     ln -sf busybox "$STAGE/bin/$a"
 done
+# Sanity check: /bin/busybox must remain the real ELF binary, not a self-loop.
+if [ -L "$STAGE/bin/busybox" ] || [ ! -s "$STAGE/bin/busybox" ]; then
+    echo "ERROR: /bin/busybox is not a regular file" >&2
+    exit 1
+fi
 ln -sf /bin/busybox "$STAGE/sbin/init"
 
 # --- Repository rootfs overlay (init/main/power scripts) ---
