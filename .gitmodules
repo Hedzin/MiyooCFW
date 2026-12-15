@@ -22,3 +22,7 @@
 [submodule "gmenu2x-skins"]
 	path = gmenu2x-skins
 	url = https://github.com/MiyooCFW/gmenu2x-skins
+[submodule "GMenu2X_X8"]
+	path = GMenu2X_X8
+	url = https://github.com/Hedzin/GMenu2X_X8.git
+	branch = x8-port
