@@ -30,7 +30,7 @@ files match the deployed X8 rootfs on kernel 6.12 #30 (audio).
 
 The X8 kernel (mainline Linux 6.12 + X8 display/input/power/audio support)
 lives in the `kernel_x8` submodule: `Hedzin/kernel_x8`, branch `x8`
-(gitlink `cd751b03d`). It includes `arch/arm/configs/x8_defconfig` and
+(gitlink `0523d7bd5`). It includes `arch/arm/configs/x8_defconfig` and
 `arch/arm/boot/dts/allwinner/suniv-f1c100s-x8.dts`; see its `README.md`.
 The legacy upstream `kernel` submodule (`MiyooCFW/kernel` 5.15) is kept
 unmodified for reference and is not used by the X8 build.
