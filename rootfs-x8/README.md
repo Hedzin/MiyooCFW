@@ -51,6 +51,38 @@ to the verified `artifacts/boot-linux/audio-r30/suniv-f1c100s-x8.dtb`
 (sha256 `3b5446f7…`); `zImage` changes only by build number/timestamp.
 On Windows leave `kernel_x8` uninitialized and use the WSL checkout.
 
+## U-Boot source (`uboot_x8` submodule)
+
+The X8 bootloader (mainline U-Boot v2023.01 + X8 UART2/SDC1/LCD/video-console
+support) lives in the `uboot_x8` submodule: `Hedzin/uboot_x8`, branch `x8`
+(gitlink `d1960099`). See its `README.md` for details. The legacy upstream
+`uboot` submodule (`MiyooCFW/uboot` 2020.07) is kept unmodified for reference
+and is not used by the X8 build.
+
+Build in Linux/WSL:
+
+```sh
+git submodule update --init uboot_x8
+cd uboot_x8
+# SD production config (distro_bootcmd + extlinux, matches the verified SD payload)
+make ARCH=arm CROSS_COMPILE=arm-linux-gnueabi- x8_sd_defconfig
+make ARCH=arm CROSS_COMPILE=arm-linux-gnueabi- -j$(nproc)
+```
+
+Use `x8_defconfig` instead of `x8_sd_defconfig` for the FEL/bring-up variant
+with the fixed-address `bootz` command. Outputs: `u-boot-sunxi-with-spl.bin`
+(write at offset 8192), `spl/u-boot-spl.bin`, `u-boot.bin`.
+
+The verified SD payload is
+`artifacts/uboot-sd-80c00000/u-boot-sunxi-with-spl-x8-sd.bin` (407,996 bytes,
+sha256 `b233d90a…`). Building the same X8 source at the `v2023.01` base with
+dirty X8 changes produces the same size and differs only in the embedded
+build date/time digits/eGON checksum; a clean `x8` branch commit appends
+`-00001-g<hash>` to the version banner (image is 20 bytes larger). The FEL
+variant builds to 408,124 bytes (dirty base) / 408,144 bytes (clean commit).
+`build-sd-image.sh` defaults to the verified artifact; pass `X8_UBOOT=...` to
+use a locally built image instead.
+
 ## Building rootfs and SD image (WSL/Linux)
 
 `build-rootfs.sh` assembles a clean staging tree from the repository overlay,

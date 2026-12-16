@@ -30,3 +30,7 @@
 	path = kernel_x8
 	url = https://github.com/Hedzin/kernel_x8.git
 	branch = x8
+[submodule "uboot_x8"]
+	path = uboot_x8
+	url = https://github.com/Hedzin/uboot_x8.git
+	branch = x8

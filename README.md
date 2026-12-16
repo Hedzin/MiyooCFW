@@ -10,6 +10,8 @@ This fork targets X8 only; other MiyooCFW consoles are not supported here
 
 - `kernel_x8/` — mainline Linux 6.12 kernel with X8 support
   ([Hedzin/kernel_x8](https://github.com/Hedzin/kernel_x8), branch `x8`)
+- `uboot_x8/` — mainline U-Boot v2023.01 with X8 support
+  ([Hedzin/uboot_x8](https://github.com/Hedzin/uboot_x8), branch `x8`)
 - `GMenu2X_X8/` — GMenu2X port for X8
   ([Hedzin/GMenu2X_X8](https://github.com/Hedzin/GMenu2X_X8), branch `x8-port`)
 - `rootfs-x8/` — minimal X8 rootfs overlay and rootfs/SD image builders
@@ -23,5 +25,5 @@ image currently boot and run on X8 hardware.
 
 ## Documentation
 
-See `rootfs-x8/README.md`, `GMenu2X_X8/README.md` and `kernel_x8/README.md`
-for component details and build instructions.
+See `rootfs-x8/README.md`, `GMenu2X_X8/README.md`, `kernel_x8/README.md` and
+`uboot_x8/README.md` for component details and build instructions.
