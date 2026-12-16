@@ -52,8 +52,11 @@ fetch https://download.sourceforge.net/libpng/libpng-1.6.43.tar.gz libpng-1.6.43
 fetch https://zlib.net/fossils/zlib-1.3.1.tar.gz zlib-1.3.1.tar.gz 9a93b2b7dfdac77ceba5a558a580e74667dd6fede4585b91eefb60f03b72df23
 
 rm -rf "$BUILD"
-mkdir -p "$BUILD/src" "$BUILD/logs" "$SYSROOT"
+mkdir -p "$BUILD/src" "$BUILD/logs"
 SRC="$BUILD/src"
+case "$SYSROOT" in
+    ""|"/"|"/root"|"/home"|"/usr") echo "refusing unsafe sysroot path: $SYSROOT" >&2; exit 1 ;;
+esac
 rm -rf "$SYSROOT"
 mkdir -p "$SYSROOT"
 
@@ -215,6 +218,6 @@ cp -a "$BUILD/gmenu2x/data/skins/800x480/." "$DEPLOY/usr/share/gmenu2x/skins/"
 cp -a "$BUILD/gmenu2x/data/platform/x8/." "$DEPLOY/usr/share/gmenu2x/"
 install -m 755 "$BUILD/gmenu2x/src/gmenu2x" "$DEPLOY/mnt/gmenu2x/gmenu2x"
 
-( cd "$DEPLOY" && find . -type f -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS )
+( cd "$DEPLOY" && find . -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS )
 echo "RUNTIME_BUILD_OK"
 ls -lh "$DEPLOY/mnt/gmenu2x/gmenu2x" "$DEPLOY/usr/lib/"*.so.*
