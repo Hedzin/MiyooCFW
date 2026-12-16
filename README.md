@@ -14,6 +14,11 @@ This fork targets X8 only; other MiyooCFW consoles are not supported here
   ([Hedzin/uboot_x8](https://github.com/Hedzin/uboot_x8), branch `x8`)
 - `GMenu2X_X8/` — GMenu2X port for X8
   ([Hedzin/GMenu2X_X8](https://github.com/Hedzin/GMenu2X_X8), branch `x8-port`)
+- `buildroot_x8/` — Buildroot fork for X8 based on
+  [MiyooCFW/buildroot](https://github.com/MiyooCFW/buildroot)
+  ([Hedzin/buildroot_x8](https://github.com/Hedzin/buildroot_x8), branch `master`);
+  `configs/x8_musl_sdk_defconfig` syncs the SDK with our prebuilt
+  `arm-buildroot-linux-musleabi` musl toolchain (GCC 10.3.0, musl 1.2.2)
 - `rootfs-x8/` — minimal X8 rootfs overlay and rootfs/SD image builders
 
 The other submodules are upstream MiyooCFW components kept for reference.

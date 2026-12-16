@@ -39,6 +39,12 @@ USB CDC-ACM console, panel/backlight/colmod/gamma restore, and a MiyooCFW-style
 launcher that runs `/mnt/gmenu2x/gmenu2x`; `DejaVuSansCondensed.ttf` is copied
 from `/usr/share/commander` to `/usr/share/fonts/truetype/dejavu/`.
 
+The `buildroot_x8/` submodule is a Buildroot fork with
+`configs/x8_musl_sdk_defconfig` synchronized to the prebuilt
+`arm-buildroot-linux-musleabi` SDK (GCC 10.3.0, musl 1.2.2, static libs);
+run `make x8_musl_sdk_defconfig && make sdk` inside `buildroot_x8/` to rebuild
+the matching SDK.
+
 ## Building the firmware from source (WSL/Linux)
 
 All X8 components are built from repository content and pinned upstream

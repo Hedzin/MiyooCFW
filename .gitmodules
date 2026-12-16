@@ -34,3 +34,7 @@
 	path = uboot_x8
 	url = https://github.com/Hedzin/uboot_x8.git
 	branch = x8
+[submodule "buildroot_x8"]
+	path = buildroot_x8
+	url = https://github.com/Hedzin/buildroot_x8.git
+	branch = master
