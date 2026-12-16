@@ -23,6 +23,19 @@ The other submodules are upstream MiyooCFW components kept for reference.
 Work in progress. The Linux 6.12 kernel, GMenu2X_X8 frontend and rootfs/SD
 image currently boot and run on X8 hardware.
 
+## Building
+
+From a Linux/WSL checkout with the X8 submodules initialized:
+
+```sh
+git submodule update --init uboot_x8 kernel_x8 GMenu2X_X8
+bash rootfs-x8/build-all.sh
+```
+
+This builds U-Boot (`uboot_x8`), the kernel (`kernel_x8`), BusyBox, the
+SDL/GMenu2X runtime, the rootfs and the SD image into `out/`. See
+`rootfs-x8/README.md` for prerequisites, individual scripts and overrides.
+
 ## Documentation
 
 See `rootfs-x8/README.md`, `GMenu2X_X8/README.md`, `kernel_x8/README.md` and

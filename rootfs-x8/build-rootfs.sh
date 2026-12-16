@@ -6,16 +6,22 @@ set -euo pipefail
 
 HERE=$(cd "$(dirname "$0")" && pwd)
 REPO_ROOT=$(cd "$HERE/.." && pwd)
-OUT_DIR=${X8_OUT_DIR:-/mnt/c/PROJECTS/x80-research/artifacts/images/x8-rootfs-20261216}
-WORK=${X8_WORK_DIR:-/root/x8-rootfs-build}
+OUT_DIR=${X8_OUT_DIR:-$REPO_ROOT/out/rootfs}
+WORK=${X8_WORK_DIR:-/tmp/x8-rootfs-build}
 STAGE="$WORK/stage"
-DEPLOY=${X8_DEPLOY_DIR:-/root/x8-deploy}
-BUSYBOX=${X8_BUSYBOX:-/root/busybox-1.36.1/busybox}
+DEPLOY=${X8_DEPLOY_DIR:-$REPO_ROOT/out/deploy}
+BUSYBOX=${X8_BUSYBOX:-$DEPLOY/bin/busybox}
 GMENU2X_SRC=${X8_GMENU2X_SRC:-$REPO_ROOT/GMenu2X_X8}
 SIZE_MB=${X8_ROOTFS_SIZE_MB:-320}
 
-[ -f "$BUSYBOX" ] || { echo "missing busybox: $BUSYBOX" >&2; exit 1; }
-[ -f "$DEPLOY/mnt/gmenu2x/gmenu2x" ] || { echo "missing GMenu2X binary in $DEPLOY" >&2; exit 1; }
+[ -f "$BUSYBOX" ] || {
+    echo "missing busybox: $BUSYBOX (run rootfs-x8/build-busybox.sh + build-runtime.sh, or set X8_BUSYBOX)" >&2
+    exit 1
+}
+[ -f "$DEPLOY/mnt/gmenu2x/gmenu2x" ] || {
+    echo "missing GMenu2X binary in $DEPLOY (run rootfs-x8/build-runtime.sh or set X8_DEPLOY_DIR)" >&2
+    exit 1
+}
 [ -d "$DEPLOY/lib" ] && [ -d "$DEPLOY/usr/lib" ] || { echo "missing runtime libs in $DEPLOY" >&2; exit 1; }
 
 mkdir -p "$OUT_DIR" "$WORK"
