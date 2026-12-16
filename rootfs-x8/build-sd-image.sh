@@ -10,11 +10,11 @@ HERE=$(cd "$(dirname "$0")" && pwd)
 ROOT_DIR=$(cd "$HERE/.." && pwd)
 PROJECT_ROOT=$(cd "$ROOT_DIR/../.." && pwd)
 
-ROOT_IMG=${X8_ROOTFS_IMG:-/mnt/c/PROJECTS/x80-research/artifacts/images/x8-rootfs-20261215/x8-rootfs.ext4}
+ROOT_IMG=${X8_ROOTFS_IMG:-/mnt/c/PROJECTS/x80-research/artifacts/images/x8-rootfs-20261216/x8-rootfs.ext4}
 UBOOT=${X8_UBOOT:-/mnt/c/PROJECTS/x80-research/artifacts/uboot-sd-80c00000/u-boot-sunxi-with-spl-x8-sd.bin}
-BOOT_DIR=${X8_BOOT_DIR:-/mnt/c/PROJECTS/x80-research/artifacts/boot-linux/pwm-backlight-r28-1khz}
+BOOT_DIR=${X8_BOOT_DIR:-/mnt/c/PROJECTS/x80-research/artifacts/boot-linux/audio-r30}
 EXTLINUX=${X8_EXTLINUX:-/mnt/c/PROJECTS/x80-research/artifacts/boot-linux/sd-rootfs-20261214/extlinux.conf}
-OUT_DIR=${X8_SD_OUT_DIR:-/mnt/c/PROJECTS/x80-research/artifacts/images/x8-sd-20261215}
+OUT_DIR=${X8_SD_OUT_DIR:-/mnt/c/PROJECTS/x80-research/artifacts/images/x8-sd-20261216}
 WORK=${X8_SD_WORK_DIR:-/root/x8-sd-build}
 
 P1_START=2048

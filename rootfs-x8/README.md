@@ -2,8 +2,8 @@
 
 Minimal rootfs startup files for the X8 port, adapted from MiyooCFW
 `board/miyoo/rootfs` with the same `HOME=/mnt`, `BOOTDIR=/boot`, `ROMS=/roms`,
-`/mnt/autoexec.sh`, `/tmp/frontend.active` and `/mnt/.backlight.conf`
-conventions.
+`/mnt/autoexec.sh`, `/tmp/frontend.active`, `/mnt/.backlight.conf` and
+`/mnt/.volume.conf` conventions.
 
 - `etc/inittab` starts GMenu2X on `tty1` via `/etc/main` with respawn and keeps
   the USB CDC-ACM debug shell on `ttyGS0`.
@@ -13,11 +13,18 @@ conventions.
 - `etc/main` restores backlight brightness, runs optional `/mnt/autoexec.sh`,
   detaches fbcon from `/dev/fb0`, starts `/mnt/gmenu2x/gmenu2x`, and uses
   `/boot/options.cfg` (`DEBUG=1`, `DEBUG_GMENU2X=1`) for logging.
+- `mnt/.volume.conf` is the MiyooCFW-compatible saved volume level (0..9,
+  default `7`). GMenu2X restores it at startup and keeps it in sync from
+  `Settings > Audio volume` and the X8 VOL+/VOL− keys, driving the mainline
+  F1C100s codec headphone volume through the kernel OSS mixer (`/dev/mixer`,
+  `ALTPCM`; kernel 6.12 #30 with ALSA + `SND_MIXER_OSS`/`SND_PCM_OSS`).
+  SDL 1.2.15 is built with OSS audio (`/dev/dsp`) so SDL applications and
+  emulators output sound as well.
 - `sbin/poweroff` and `sbin/reboot` implement sync → remount `/` read-only →
   `busybox poweroff/reboot -f` for the X8 power MCU latch.
 
 Buildroot integration for the full X8 image is still to be wired up; these
-files match the deployed X8 rootfs on kernel 6.12 #28.
+files match the deployed X8 rootfs on kernel 6.12 #30 (audio).
 
 ## Building rootfs and SD image (WSL/Linux)
 
@@ -48,6 +55,9 @@ layout:
 Outputs: raw `x8-sd.img`, compressed `x8-sd.img.gz`, `x8-boot.fat`,
 `sfdisk-layout.txt`, `SHA256SUMS`. Input paths can be overridden with
 `X8_ROOTFS_IMG`, `X8_UBOOT`, `X8_BOOT_DIR`, `X8_EXTLINUX`, `X8_SD_OUT_DIR`.
+The defaults use the verified audio-enabled kernel/DTB (#30,
+`artifacts/boot-linux/audio-r30`) and the matching rootfs image built by
+`build-rootfs.sh` (audio-enabled SDL 1.2.15 + GMenu2X_X8 with volume control).
 
 Run in WSL (requires root for `mke2fs -d`; `dosfstools` and `mtools` installed):
 
@@ -56,8 +66,8 @@ bash rootfs-x8/build-rootfs.sh
 bash rootfs-x8/build-sd-image.sh
 ```
 
-The resulting image uses the currently verified kernel/DTB
-(`artifacts/boot-linux/pwm-backlight-r28-1khz`) and can be written to an SD
+The resulting image uses the currently verified audio kernel/DTB
+(`artifacts/boot-linux/audio-r30`, kernel 6.12 #30) and can be written to an SD
 card with any raw-image writer (Win32DiskImager/Rufus on Windows, or
 `dd if=x8-sd.img of=/dev/sdX bs=4M conv=fsync` on Linux).  The first 1.41 GB
 match the existing working card layout; do not write to a smaller card.

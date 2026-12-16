@@ -6,7 +6,7 @@ set -euo pipefail
 
 HERE=$(cd "$(dirname "$0")" && pwd)
 REPO_ROOT=$(cd "$HERE/.." && pwd)
-OUT_DIR=${X8_OUT_DIR:-/mnt/c/PROJECTS/x80-research/artifacts/images/x8-rootfs-20261215}
+OUT_DIR=${X8_OUT_DIR:-/mnt/c/PROJECTS/x80-research/artifacts/images/x8-rootfs-20261216}
 WORK=${X8_WORK_DIR:-/root/x8-rootfs-build}
 STAGE="$WORK/stage"
 DEPLOY=${X8_DEPLOY_DIR:-/root/x8-deploy}
@@ -45,13 +45,14 @@ ln -sf /bin/busybox "$STAGE/sbin/init"
 # --- Repository rootfs overlay (init/main/power scripts) ---
 # Copy files explicitly: the repo may live on a Windows mount where directories
 # report mode 0777, which must not leak into /etc or /sbin in the image.
-mkdir -p "$STAGE/etc/init.d" "$STAGE/sbin"
+mkdir -p "$STAGE/etc/init.d" "$STAGE/sbin" "$STAGE/mnt"
 cp "$HERE/rootfs/etc/inittab" "$HERE/rootfs/etc/main" "$STAGE/etc/"
 cp "$HERE/rootfs/etc/init.d/rcS" "$STAGE/etc/init.d/rcS"
 cp "$HERE/rootfs/sbin/poweroff" "$HERE/rootfs/sbin/reboot" "$STAGE/sbin/"
+cp "$HERE/rootfs/mnt/.volume.conf" "$STAGE/mnt/.volume.conf"
 chmod 755 "$STAGE/etc" "$STAGE/etc/init.d" "$STAGE/sbin" \
           "$STAGE/etc/main" "$STAGE/etc/init.d/rcS" "$STAGE/sbin/poweroff" "$STAGE/sbin/reboot"
-chmod 644 "$STAGE/etc/inittab"
+chmod 644 "$STAGE/etc/inittab" "$STAGE/mnt/.volume.conf"
 
 # --- Runtime libraries, GMenu2X binary, data and fonts ---
 cp -a "$DEPLOY/lib/." "$STAGE/lib/"
