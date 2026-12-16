@@ -26,3 +26,7 @@
 	path = GMenu2X_X8
 	url = https://github.com/Hedzin/GMenu2X_X8.git
 	branch = x8-port
+[submodule "kernel_x8"]
+	path = kernel_x8
+	url = https://github.com/Hedzin/kernel_x8.git
+	branch = x8

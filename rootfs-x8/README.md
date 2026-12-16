@@ -26,6 +26,31 @@ Minimal rootfs startup files for the X8 port, adapted from MiyooCFW
 Buildroot integration for the full X8 image is still to be wired up; these
 files match the deployed X8 rootfs on kernel 6.12 #30 (audio).
 
+## Kernel source (`kernel_x8` submodule)
+
+The X8 kernel (mainline Linux 6.12 + X8 display/input/power/audio support)
+lives in the `kernel_x8` submodule: `Hedzin/kernel_x8`, branch `x8`
+(gitlink `cd751b03d`). It includes `arch/arm/configs/x8_defconfig` and
+`arch/arm/boot/dts/allwinner/suniv-f1c100s-x8.dts`; see its `README.md`.
+The legacy upstream `kernel` submodule (`MiyooCFW/kernel` 5.15) is kept
+unmodified for reference and is not used by the X8 build.
+
+Build in Linux/WSL (a case-sensitive filesystem is required; Windows cannot
+hold kernel files that differ only by case, such as `xt_MARK.h`/`xt_mark.h`):
+
+```sh
+git submodule update --init kernel_x8
+cd kernel_x8
+make ARCH=arm CROSS_COMPILE=arm-linux-gnueabi- x8_defconfig
+make ARCH=arm CROSS_COMPILE=arm-linux-gnueabi- -j$(nproc) zImage dtbs
+```
+
+Outputs: `arch/arm/boot/zImage` and
+`arch/arm/boot/dts/allwinner/suniv-f1c100s-x8.dtb`. The built DTB is identical
+to the verified `artifacts/boot-linux/audio-r30/suniv-f1c100s-x8.dtb`
+(sha256 `3b5446f7…`); `zImage` changes only by build number/timestamp.
+On Windows leave `kernel_x8` uninitialized and use the WSL checkout.
+
 ## Building rootfs and SD image (WSL/Linux)
 
 `build-rootfs.sh` assembles a clean staging tree from the repository overlay,
