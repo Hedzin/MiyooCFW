@@ -32,6 +32,20 @@ if [ -r "$HOME/.backlight.conf" ] && [ -w /sys/class/backlight/backlight/brightn
     echo "$lid" > /sys/class/backlight/backlight/brightness
 fi
 
+# Restore panel COLMOD (0x55/0x66) and gamma (x8/nds) saved by GMenu2X.
+if [ -r "$HOME/.colmod.conf" ] && [ -w /sys/devices/platform/panel/colmod ]; then
+    val=$(/bin/busybox cat "$HOME/.colmod.conf" 2>/dev/null)
+    case "$val" in
+        0x55|0x66|55|66) echo "$val" > /sys/devices/platform/panel/colmod ;;
+    esac
+fi
+if [ -r "$HOME/.gamma.conf" ] && [ -w /sys/devices/platform/panel/gamma ]; then
+    val=$(/bin/busybox cat "$HOME/.gamma.conf" 2>/dev/null)
+    case "$val" in
+        x8|nds) echo "$val" > /sys/devices/platform/panel/gamma ;;
+    esac
+fi
+
 /bin/busybox mkdir -p /mnt /tmp
 
 # Optional user hook, same convention as MiyooCFW autoexec.sh.

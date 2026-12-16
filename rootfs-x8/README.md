@@ -27,6 +27,18 @@ Buildroot integration is not wired up yet; the standalone WSL/Linux scripts
 in this directory build the full X8 image from repository sources (see
 below). These files match the deployed X8 rootfs on kernel 6.12 #30 (audio).
 
+## MiyooCFW 2.0 rootfs image (musl)
+
+`build-miyoo-x8.sh` builds the full MiyooCFW-compatible SD image used for the
+musl rootfs transition: p1 FAT32 BOOT (64 MiB), p2 ext4 rootfs (381 MiB),
+p3 swap (256 MiB), p4 ext4 MAIN (771 MiB). It uses the extracted MiyooCFW 2.0
+musl rootfs/MAIN trees, the musl-built `GMenu2X_X8` binary, `kernel_x8` and
+`uboot_x8`; paths and partition layout are defined at the top of the script.
+X8 glue is written into `/etc/inittab`, `/etc/init.d/rcS` and `/etc/main`:
+USB CDC-ACM console, panel/backlight/colmod/gamma restore, and a MiyooCFW-style
+launcher that runs `/mnt/gmenu2x/gmenu2x`; `DejaVuSansCondensed.ttf` is copied
+from `/usr/share/commander` to `/usr/share/fonts/truetype/dejavu/`.
+
 ## Building the firmware from source (WSL/Linux)
 
 All X8 components are built from repository content and pinned upstream
