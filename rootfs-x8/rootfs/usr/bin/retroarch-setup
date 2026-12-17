@@ -166,7 +166,7 @@ elif test "${ra_mode}" == "update"; then
             title="title=${core_corename}"
             description="description=${core_display_name} libretro"
             exec="exec=${ra_path}/retroarch"
-            icon="icon=${HOME}/gmenu2x/icons/retroarch.png"
+            icon="icon=${HOME}/icons/retroarch.png"
             params="params=-vL ${core_name} --appendconfig=${ra_path}/retroarch_menu.cfg"
             { echo -e "${title}\n${description}\n${exec}\n${icon}\n${params}\n${selectordir}\n${selectorbrowser}\n${selectorfilter}" \
              > "${core_linkdir}"/"${core_link}" \
