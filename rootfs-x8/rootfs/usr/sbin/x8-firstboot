@@ -93,14 +93,38 @@ if ! mountpoint -q "$MOUNT"; then
     fi
 fi
 
-mkdir -p "$MOUNT/gmenu2x" "$MOUNT/apps" "$MOUNT/emus" "$MOUNT/games" "$MOUNT/roms"
+mkdir -p "$MOUNT/gmenu2x/sections/emulators" \
+    "$MOUNT/gmenu2x/sections/applications" \
+    "$MOUNT/gmenu2x/sections/settings" \
+    "$MOUNT/apps" "$MOUNT/emus" "$MOUNT/games" "$MOUNT/roms"
 
-if [ -f "$REQUEST" ] || [ ! -f "$MARKER" ]; then
+first_boot=0
+if [ ! -f "$MARKER" ]; then
+    first_boot=1
+fi
+if [ -f "$REQUEST" ] || [ "$first_boot" = "1" ]; then
     rm -f "$REQUEST" 2>/dev/null || true
     if expand_main; then
         touch "$MARKER"
     else
         log "MAIN expansion failed, will retry next boot"
+    fi
+fi
+
+if [ "$first_boot" = "1" ] || [ ! -d "$MOUNT/gmenu2x/sections/cores" ]; then
+    if [ -x /usr/bin/retroarch-setup ] && [ -x "$MOUNT/emus/retroarch/retroarch" ]; then
+        log "updating RetroArch core links for GMenu2X"
+        if HOME="$MOUNT" ROMS="$MOUNT/roms" FRONTEND=gmenu2x \
+            FRONTEND_WDIR="$MOUNT/gmenu2x" \
+            /usr/bin/retroarch-setup -d update >/dev/null 2>&1; then
+            log "RetroArch links updated"
+        else
+            log "retroarch-setup update failed"
+        fi
+        HOME="$MOUNT" ROMS="$MOUNT/roms" \
+            /usr/bin/retroarch-setup -d lock >/dev/null 2>&1 || true
+    else
+        log "RetroArch binary/helper not found"
     fi
 fi
 
