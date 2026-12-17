@@ -1,5 +1,11 @@
 # X8 board rootfs overlay
 
+This directory is part of the working X8 repository (`Hedzin/MiyooCFW`, branch
+`x8-port`). The current image is the **MiyooCFW 2.0 musl rootfs** built by
+`build-miyoo-x8.sh` (see below); the overlay files in `rootfs/` and the
+`build-all.sh` pipeline are the earlier minimal glibc rootfs and are kept for
+reference/fallback.
+
 Minimal rootfs startup files for the X8 port, adapted from MiyooCFW
 `board/miyoo/rootfs` with the same `HOME=/mnt`, `BOOTDIR=/boot`, `ROMS=/roms`,
 `/mnt/autoexec.sh`, `/tmp/frontend.active`, `/mnt/.backlight.conf` and
@@ -23,21 +29,30 @@ Minimal rootfs startup files for the X8 port, adapted from MiyooCFW
 - `sbin/poweroff` and `sbin/reboot` implement sync → remount `/` read-only →
   `busybox poweroff/reboot -f` for the X8 power MCU latch.
 
-Buildroot integration is not wired up yet; the standalone WSL/Linux scripts
-in this directory build the full X8 image from repository sources (see
-below). These files match the deployed X8 rootfs on kernel 6.12 #30 (audio).
+Full Buildroot rootfs integration is not wired up yet; the standalone
+WSL/Linux scripts in this directory build the X8 images from repository
+sources (see below). The overlay files match the earlier glibc X8 rootfs on
+kernel 6.12 #30 (audio).
 
 ## MiyooCFW 2.0 rootfs image (musl)
 
-`build-miyoo-x8.sh` builds the full MiyooCFW-compatible SD image used for the
-musl rootfs transition: p1 FAT32 BOOT (64 MiB), p2 ext4 rootfs (381 MiB),
-p3 swap (256 MiB), p4 ext4 MAIN (771 MiB). It uses the extracted MiyooCFW 2.0
-musl rootfs/MAIN trees, the musl-built `GMenu2X_X8` binary, `kernel_x8` and
-`uboot_x8`; paths and partition layout are defined at the top of the script.
+`build-miyoo-x8.sh` is the canonical builder for the current MiyooCFW-rootfs
+SD image: p1 FAT32 BOOT (64 MiB), p2 ext4 rootfs (381 MiB), p3 swap (256 MiB),
+p4 ext4 MAIN (771 MiB). It uses the extracted MiyooCFW 2.0 musl rootfs/MAIN
+trees, the musl-built `GMenu2X_X8` binary, `kernel_x8` and `uboot_x8`; paths
+and partition layout are defined at the top of the script (in the reference
+WSL environment: `/root/miyoo-rootfs-musl`, `/root/miyoo-data-musl`,
+`/root/gmenu2x-musl-stripped`, `/root/kernel_x8`, `/root/x8-clone-test/out/uboot`).
 X8 glue is written into `/etc/inittab`, `/etc/init.d/rcS` and `/etc/main`:
 USB CDC-ACM console, panel/backlight/colmod/gamma restore, and a MiyooCFW-style
 launcher that runs `/mnt/gmenu2x/gmenu2x`; `DejaVuSansCondensed.ttf` is copied
-from `/usr/share/commander` to `/usr/share/fonts/truetype/dejavu/`.
+from `/usr/share/commander` to `/usr/share/fonts/truetype/dejavu/`. Output:
+`x8-miyoo.img`, `x8-miyoo.img.gz`, `p1.fat`, `p2-rootfs.ext4`,
+`p4-data.ext4`, `SHA256SUMS`, `sfdisk-layout.txt`, `e2fsck-*.txt`.
+
+Reference build of the current image: kernel #14 (`miyoo-battery`),
+`artifacts/images/x8-miyoocfw-20261217/x8-miyoo.img` (sha256
+`160e09baab83b96aaef468cd7fc68dd969466a082b25812a7512271670c66e27`).
 
 The `buildroot_x8/` submodule is a Buildroot fork with
 `configs/x8_musl_sdk_defconfig` synchronized to the prebuilt
@@ -48,13 +63,15 @@ the matching SDK.
 ## Building the firmware from source (WSL/Linux)
 
 All X8 components are built from repository content and pinned upstream
-tarballs into `out/` (ignored by git; no research-tree paths are required):
+tarballs into `out/` (ignored by git; no research-tree paths are required).
+This `build-all.sh` pipeline is the earlier minimal glibc rootfs build
+(current MiyooCFW musl image — see `build-miyoo-x8.sh` above):
 
 - `uboot_x8/` — `Hedzin/uboot_x8`, branch `x8`, gitlink `d1960099`:
   mainline U-Boot v2023.01 + X8 UART2/SDC1/LCD/video-console support;
-- `kernel_x8/` — `Hedzin/kernel_x8`, branch `x8`, gitlink `0523d7bd5`:
+- `kernel_x8/` — `Hedzin/kernel_x8`, branch `x8`, gitlink `ad54a5a31`:
   mainline Linux 6.12 + X8 display/input/power/audio support;
-- `GMenu2X_X8/` — `Hedzin/GMenu2X_X8`, branch `x8-port`, gitlink `7a853dc`:
+- `GMenu2X_X8/` — `Hedzin/GMenu2X_X8`, branch `x8-port`, gitlink `8459002`:
   X8 frontend;
 - `rootfs-x8/` — overlay, boot configs (`boot/extlinux.conf`,
   `boot/options.cfg`), BusyBox 1.36.1 config (`configs/busybox.config`) and
@@ -86,9 +103,12 @@ supports `X8_SKIP_UBOOT=1`, `X8_SKIP_KERNEL=1`, `X8_SKIP_BUSYBOX=1`,
   `u-boot.config`, `SHA256SUMS`). The SD config uses the default
   `bootcmd=run distro_bootcmd` and `extlinux`; the FEL config has a
   fixed-address `bootz` command.
-- `build-kernel.sh` — builds `kernel_x8` (`x8_defconfig`) into `out/kernel/`
-  (`zImage`, `suniv-f1c100s-x8.dtb`, `kernel.config`, `SHA256SUMS`). The DTB
-  matches the previously verified `audio-r30` DTB (sha256 `3b5446f7…`).
+- `build-kernel.sh` — builds the current `kernel_x8` (`x8_defconfig`) into
+  `out/kernel/` (`zImage`, `suniv-f1c100s-x8.dtb`, `kernel.config`,
+  `SHA256SUMS`). For the current `ad54a5a31` kernel the DTB sha256 is
+  `05bc44a38a8a987a01f16dbacb541b5e79229e7417a98d419fe52972e0f7f741`
+  (kernel #14); the older `audio-r30` DTB `3b5446f7…` was for
+  `0523d7bd5`.
 - `build-busybox.sh` — builds static ARM BusyBox 1.36.1 from the pinned
   tarball using `configs/busybox.config` into `out/busybox/`.
 - `build-runtime.sh` — builds zlib 1.3.1, libpng 1.6.43, freetype 2.13.2,
