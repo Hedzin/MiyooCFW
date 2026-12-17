@@ -1,0 +1,109 @@
+#!/bin/sh
+# X8 first boot / EXT4 MAIN maintenance.
+# MAIN (/dev/mmcblk1p4) is always EXT4. On first boot the partition is
+# verified/formatted if needed and grown to fill the SD card; later boots can
+# request the same growth via "Expand MAIN (EXT4)" in GMenu2X (the script is
+# invoked with the argument "expand" and applies it on the next boot).
+
+PATH=/bin:/sbin:/usr/bin:/usr/sbin
+
+DISK=/dev/mmcblk1
+PART=/dev/mmcblk1p4
+MOUNT=/mnt
+MARKER="$MOUNT/.firstboot.completed"
+REQUEST=/etc/x8-expand-main.request
+MODE="${1:-auto}"
+
+log() {
+    echo "<6>X8 firstboot: $*" > /dev/kmsg 2>/dev/null || true
+}
+
+expand_main() {
+    start="$(cat /sys/class/block/mmcblk1p4/start 2>/dev/null)"
+    psize="$(cat /sys/class/block/mmcblk1p4/size 2>/dev/null)"
+    dsize="$(cat /sys/block/mmcblk1/size 2>/dev/null)"
+    if [ -z "$start" ] || [ -z "$psize" ] || [ -z "$dsize" ]; then
+        log "cannot read partition geometry"
+        return 0
+    fi
+    free=$((dsize - start - psize))
+    log "MAIN p4 start=$start size=$psize disk=$dsize free=$free sectors"
+    if [ "$free" -le 4096 ]; then
+        log "MAIN already fills the disk"
+        return 0
+    fi
+
+    log "expanding EXT4 MAIN to end of disk"
+    if ! umount "$MOUNT"; then
+        log "cannot unmount $MOUNT"
+        return 1
+    fi
+    if ! printf ', +\n' | sfdisk --force --no-reread -N 4 "$DISK" >/dev/null 2>&1; then
+        log "sfdisk failed, remounting"
+        mount -t ext4 -o rw,noatime,nodiratime,exec "$PART" "$MOUNT" || true
+        return 1
+    fi
+    partx -u "$DISK" >/dev/null 2>&1 || blockdev --rereadpt "$DISK" >/dev/null 2>&1 || true
+    if ! mount -t ext4 -o rw,noatime,nodiratime,exec "$PART" "$MOUNT"; then
+        log "remount after resize failed"
+        return 1
+    fi
+    if resize2fs "$PART" >/dev/null 2>&1; then
+        log "MAIN grown and resize2fs completed"
+    else
+        log "resize2fs failed"
+        return 1
+    fi
+    return 0
+}
+
+if [ ! -b "$PART" ]; then
+    log "MAIN partition $PART not found"
+    exit 0
+fi
+
+# Invoked from GMenu2X while MAIN is mounted: schedule expansion for next boot.
+if [ "$MODE" = "expand" ]; then
+    if touch "$REQUEST" 2>/dev/null; then
+        log "MAIN expansion requested for next boot"
+    else
+        log "cannot schedule expansion (rootfs not writable)"
+    fi
+    exit 0
+fi
+
+fstype=""
+if command -v blkid >/dev/null 2>&1; then
+    fstype="$(blkid -s TYPE -o value "$PART" 2>/dev/null)"
+fi
+if [ "$fstype" != "ext4" ]; then
+    log "MAIN is '${fstype:-unformatted}', creating EXT4 filesystem"
+    umount "$MOUNT" 2>/dev/null || true
+    if ! mke2fs -t ext4 -F -q -L MAIN "$PART"; then
+        log "mke2fs failed"
+        exit 1
+    fi
+fi
+
+if ! mountpoint -q "$MOUNT"; then
+    mkdir -p "$MOUNT"
+    if ! mount -t ext4 -o rw,noatime,nodiratime,exec "$PART" "$MOUNT"; then
+        log "mount of MAIN failed"
+        exit 1
+    fi
+fi
+
+mkdir -p "$MOUNT/gmenu2x" "$MOUNT/apps" "$MOUNT/emus" "$MOUNT/games" "$MOUNT/roms"
+
+if [ -f "$REQUEST" ] || [ ! -f "$MARKER" ]; then
+    rm -f "$REQUEST" 2>/dev/null || true
+    if expand_main; then
+        touch "$MARKER"
+    else
+        log "MAIN expansion failed, will retry next boot"
+    fi
+fi
+
+sync
+log "ready"
+exit 0
