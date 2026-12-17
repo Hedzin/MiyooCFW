@@ -1,5 +1,5 @@
 #!/bin/sh
-export PATH=/bin:/sbin
+export PATH=/bin:/sbin:/usr/bin:/usr/sbin
 
 mkdir -p /proc /sys /dev /tmp /mnt /boot
 
@@ -36,12 +36,20 @@ ln -s "$g/functions/acm.GS0" "$g/configs/c.1/acm.GS0"
 i=0
 udc=''
 while [ "$i" -lt 30 ]; do
-    udc=$(ls /sys/class/udc/ 2>/dev/null | head -1)
+    for u in /sys/class/udc/*; do
+        [ -e "$u" ] || continue
+        udc=${u##*/}
+        break
+    done
     [ -n "$udc" ] && break
     i=$((i + 1))
     sleep 1
 done
-echo "<6>X8ROOT: udc candidates: $(ls /sys/class/udc/ 2>/dev/null)" > /dev/kmsg
+cand=''
+for u in /sys/class/udc/*; do
+    [ -e "$u" ] && cand="$cand ${u##*/}"
+done
+echo "<6>X8ROOT: udc candidates:$cand" > /dev/kmsg
 if [ -z "$udc" ]; then
     echo '<3>X8ROOT: no USB device controller available' > /dev/kmsg
     exit 1
