@@ -22,7 +22,9 @@ the research `files/` directory.
   [MiyooCFW/buildroot](https://github.com/MiyooCFW/buildroot)
   ([Hedzin/buildroot_x8](https://github.com/Hedzin/buildroot_x8), branch `master`);
   `configs/x8_musl_sdk_defconfig` syncs the SDK with our prebuilt
-  `arm-buildroot-linux-musleabi` musl toolchain (GCC 10.3.0, musl 1.2.2)
+  `arm-buildroot-linux-musleabi` musl toolchain (GCC 10.3.0, musl 1.2.2);
+  `configs/x8_musl_defconfig` builds a complete minimal X8 firmware image
+  (kernel_x8 + uboot_x8 + BusyBox + SDL/GMenu2X_X8 + rootfs + SD image)
 - `rootfs-x8/` — minimal X8 rootfs overlay and rootfs/SD image builders
 
 The other submodules are upstream MiyooCFW components kept for reference.
@@ -61,6 +63,31 @@ paths and partition layout are at the top of the script. See
 The older `rootfs-x8/build-all.sh` pipeline (BusyBox + glibc SDL/GMenu2X +
 minimal ext4 rootfs) is still available for the minimal glibc rootfs but is
 not the current MiyooCFW-rootfs image.
+
+### Full Buildroot firmware image
+
+`buildroot_x8/configs/x8_musl_defconfig` builds a self-contained minimal X8
+firmware end-to-end from source using the Buildroot internal toolchain
+(GCC 10.3.0, musl 1.2.2, ARM926EJ-S soft-float, shared libraries):
+
+```sh
+cd buildroot_x8
+make x8_musl_defconfig
+make
+# output/images/x8-buildroot.img (+ .gz, SHA256SUMS)
+```
+
+It builds `kernel_x8` (`ad54a5a31`, `x8_defconfig`), `uboot_x8`
+(`d1960099`, `x8_sd_defconfig`), BusyBox, SDL/SDL_ttf/freetype/libpng/DejaVu
+and `GMenu2X_X8` (package `gmenu2x-x8`, from the sibling `../GMenu2X_X8`
+submodule), with rootfs overlay `../rootfs-x8/rootfs`. The SD image uses the
+same MBR layout as the MiyooCFW image (p1 FAT32 BOOT 64 MiB, p2 ext4 rootfs
+381 MiB, p3 swap 256 MiB, p4 empty 771 MiB); p4 is not mounted by this
+minimal rootfs. See `buildroot_x8/board/x8/README.md` for details.
+
+Note: this Buildroot firmware is a minimal BusyBox+GMenu2X rootfs, not the
+MiyooCFW 2.0 rootfs with retroarch/emulators; the MiyooCFW musl image is still
+built by `rootfs-x8/build-miyoo-x8.sh`.
 
 ## Documentation
 
