@@ -1,0 +1,388 @@
+--- a/Makefile.miyoo
++++ b/Makefile.miyoo
+@@ -3,7 +3,7 @@
+ #########################
+ 
+ # Default toolchain directory
+-TOOLCHAIN_DIR=/opt/miyoo
++TOOLCHAIN_DIR=/root/buildroot_x8/output-e2e/host/arm-buildroot-linux-musleabi/sysroot
+ 
+ # All toolchain-related variables may be
+ # overridden via the command line
+@@ -26,11 +26,13 @@
+ STRIP                 = $(TOOLCHAIN_DIR)/usr/bin/arm-linux-strip
+ endif
+ 
+-GCW0_SDL_CONFIG      ?= $(TOOLCHAIN_DIR)/usr/arm-miyoo-linux-uclibcgnueabi/sysroot/usr/bin/sdl-config
+-GCW0_FREETYPE_CONFIG ?= $(TOOLCHAIN_DIR)/usr/arm-miyoo-linux-uclibcgnueabi/sysroot/usr/bin/freetype-config
++SYSROOT              ?= $(shell $(CC) --print-sysroot)
+ 
+-GCW0_INC_DIR         ?= $(TOOLCHAIN_DIR)/usr/arm-miyoo-linux-uclibcgnueabi/sysroot/usr/include
+-GCW0_LIB_DIR         ?= $(TOOLCHAIN_DIR)/usr/arm-miyoo-linux-uclibcgnueabi/sysroot/usr/lib
++GCW0_SDL_CONFIG      ?= $(SYSROOT)/usr/bin/sdl-config
++GCW0_FREETYPE_CONFIG ?= $(SYSROOT)/usr/bin/freetype-config
++
++GCW0_INC_DIR         ?= $(SYSROOT)/usr/include
++GCW0_LIB_DIR         ?= $(SYSROOT)/usr/lib
+ 
+ #########################
+ #########################
+@@ -51,7 +53,8 @@
+ HAVE_STATIC_VIDEO_FILTERS = 1
+ HAVE_STATIC_AUDIO_FILTERS = 1
+ HAVE_FILTERS_BUILTIN	= 1
+-HAVE_BUILTINMBEDTLS = 0
++HAVE_BUILTINMBEDTLS = 1
++HAVE_BUILTINBEARSSL = 0
+ HAVE_BUILTINZLIB = 1
+ HAVE_C99 = 1
+ HAVE_CC = 1
+@@ -82,7 +85,7 @@
+ HAVE_OPENGLES = 0
+ HAVE_OPENGLES3 = 0
+ HAVE_OPENGL_CORE = 0
+-HAVE_OPENSSL = 0
++HAVE_OPENSSL = 1
+ HAVE_OVERLAY = 0
+ HAVE_RBMP = 1
+ HAVE_RJPEG = 1
+@@ -112,7 +115,12 @@
+ HAVE_CORE_INFO_CACHE = 1
+ #HAVE_TINYALSA = 1
+ HAVE_NEAREST_RESAMPLER = 1
+-
++HAVE_NETWORKING = 1
++HAVE_UPDATE_ASSETS = 1
++HAVE_UPDATE_CORES = 1
++HAVE_UPDATE_CORE_INFO = 1
++HAVE_SSL = 1
++HAVE_SOCKET_LEGACY = 1
+ OS = Linux
+ TARGET = retroarch
+ 
+@@ -120,11 +128,11 @@
+ LINK := $(CXX)
+ DEF_FLAGS := -march=armv5te -mtune=arm926ej-s -fomit-frame-pointer
+ DEF_FLAGS += -ffunction-sections -fdata-sections
+-DEF_FLAGS += -I. -Ideps -Ideps/stb -DMIYOO=1 -DDINGUX -MMD
++DEF_FLAGS += -I. -Ideps -Ideps/stb -DMIYOO=1 -DMIYOO -DDINGUX -DX8=1 -MMD
+ DEF_FLAGS += -Wall -Wno-unused-variable -flto
+ DEF_FLAGS += -std=gnu99 -D_GNU_SOURCE
+ LIBS := -ldl -lz -lrt -pthread -lasound
+-CFLAGS :=
++CFLAGS := -Ofast -fdata-sections -ffunction-sections -fsingle-precision-constant -fno-PIC -flto
+ CXXFLAGS := -fno-exceptions -fno-rtti -std=c++11 -D__STDC_CONSTANT_MACROS
+ ASFLAGS :=
+ LDFLAGS := -Wl,--gc-sections
+@@ -132,7 +140,7 @@
+ LIBRARY_DIRS = -L$(GCW0_LIB_DIR)
+ DEFINES := -DRARCH_INTERNAL -D_FILE_OFFSET_BITS=64 -UHAVE_STATIC_DUMMY
+ DEFINES += -DHAVE_C99=1 -DHAVE_CXX=1
+-DEFINES += -DHAVE_GETOPT_LONG=1 -DHAVE_STRCASESTR=1 -DHAVE_DYNAMIC=1
++DEFINES += -DHAVE_GETOPT_LONG=1 -DHAVE_STRCASESTR=1 -DHAVE_DYNAMIC=1 -DHAVE_ONLINE_UPDATER -DHAVE_UPDATE_ASSETS -DHAVE_UPDATE_CORES -DHAVE_UPDATE_CORE_INFO
+ DEFINES += -DHAVE_FILTERS_BUILTIN -DHAVE_ALSA
+ 
+ SDL_DINGUX_CFLAGS := $(shell $(GCW0_SDL_CONFIG) --cflags)
+--- a/gfx/drivers/sdl_rs90_gfx.c
++++ b/gfx/drivers/sdl_rs90_gfx.c
+@@ -19,6 +19,9 @@
+ 
+ #include <stdlib.h>
+ #include <string.h>
++#include <stdio.h>
++#include <time.h>
++#include <unistd.h>
+ 
+ #include <SDL/SDL.h>
+ #include <SDL/SDL_video.h>
+@@ -72,6 +75,9 @@
+    retro_time_t last_frame_time;
+    retro_time_t ff_frame_time_min;
+    SDL_Surface *screen;
++#if defined(X8)
++   SDL_Surface *display;
++#endif
+    void (*scale_frame16)(sdl_rs90_video_t *vid,
+          uint16_t *src, unsigned width, unsigned height,
+          unsigned src_pitch);
+@@ -105,6 +111,170 @@
+    bool mode_valid;
+ };
+ 
++#if defined(X8)
++/* X8 direct 32bpp output.
++ * sdl_rs90 still renders/scales/OSD/menu into the software surface
++ * vid->screen (16bpp RGB565 for rgb565 cores, 32bpp otherwise).
++ * vid->display is a 32bpp SDL hardware surface backed directly by /dev/fb0
++ * (the kernel DRM/MACC turns it into the portrait panel image).  We convert
++ * 16bpp -> XRGB8888 ourselves in one pass and write straight into the mapped
++ * framebuffer; SDL does no second shadow conversion. */
++#define X8_FB_W SDL_RS90_WIDTH
++#define X8_FB_H SDL_RS90_HEIGHT
++
++static Uint32 x8_rtab[32];
++static Uint32 x8_gtab[64];
++static Uint32 x8_btab[32];
++
++static unsigned x8_mask_shift(Uint32 mask)
++{
++   unsigned s = 0;
++   if (!mask)
++      return 0;
++   while (!(mask & 1))
++   {
++      mask >>= 1;
++      s++;
++   }
++   return s;
++}
++
++static void x8_init_tables(const SDL_PixelFormat *fmt)
++{
++   unsigned rs = x8_mask_shift(fmt->Rmask);
++   unsigned gs = x8_mask_shift(fmt->Gmask);
++   unsigned bs = x8_mask_shift(fmt->Bmask);
++   unsigned i;
++   for (i = 0; i < 32; i++)
++   {
++      Uint32 v = (i << 3) | (i >> 2);
++      x8_rtab[i] = v << rs;
++      x8_btab[i] = v << bs;
++   }
++   for (i = 0; i < 64; i++)
++      x8_gtab[i] = ((i << 2) | (i >> 4)) << gs;
++}
++
++static double x8_now_ms(void)
++{
++   struct timespec ts;
++   clock_gettime(CLOCK_MONOTONIC, &ts);
++   return ts.tv_sec * 1000.0 + ts.tv_nsec / 1000000.0;
++}
++
++/* Optional performance log: enabled only while /mnt/ra_perf.on exists. */
++static int x8_perf_enabled(void)
++{
++   static int enabled = -1;
++   if (enabled < 0)
++      enabled = (access("/mnt/ra_perf.on", F_OK) == 0) ? 1 : 0;
++   return enabled;
++}
++
++static void x8_perf_sample(double t_start, double t_conv, double t_end)
++{
++   static unsigned long frames;
++   static double acc_present_ms;
++   static double acc_conv_ms;
++   static double acc_flip_ms;
++   static double last_start;
++
++   if (!x8_perf_enabled())
++      return;
++   acc_present_ms += t_end - t_start;
++   acc_conv_ms += t_conv - t_start;
++   acc_flip_ms += t_end - t_conv;
++   frames++;
++   if (last_start > 0.0 && frames >= 120)
++   {
++      double elapsed = t_start - last_start;
++      FILE *f = fopen("/mnt/ra_perf.log", "a");
++      if (f)
++      {
++         fprintf(f, "frames=%lu avg_interval=%.2f ms fps=%.2f present=%.2f conv=%.2f flip=%.2f\n",
++               frames, elapsed / (frames - 1),
++               elapsed > 0.0 ? 1000.0 * (frames - 1) / elapsed : 0.0,
++               acc_present_ms / frames, acc_conv_ms / frames, acc_flip_ms / frames);
++         fclose(f);
++      }
++      frames = 0;
++      acc_present_ms = 0.0;
++      acc_conv_ms = 0.0;
++      acc_flip_ms = 0.0;
++      last_start = t_start;
++      return;
++   }
++   if (last_start <= 0.0)
++      last_start = t_start;
++}
++
++static void x8_present(sdl_rs90_video_t *vid)
++{
++   SDL_Surface *src = vid->screen;
++   SDL_Surface *dst = vid->display;
++   int perf = x8_perf_enabled();
++   double t_start = perf ? x8_now_ms() : 0.0;
++
++   if (!src || !dst)
++      return;
++   if (dst->format->BytesPerPixel != 4)
++      return;
++   if (SDL_MUSTLOCK(dst) && SDL_LockSurface(dst) < 0)
++      return;
++
++   {
++      Uint32 *dp = (Uint32*)dst->pixels;
++      int dpitch = dst->pitch >> 2;
++      if (src->format->BytesPerPixel == 2)
++      {
++         const Uint16 *sp = (const Uint16*)src->pixels;
++         int spitch = src->pitch >> 1;
++         int y;
++         for (y = 0; y < X8_FB_H; y++)
++         {
++            const Uint16 *s = sp + (size_t)y * spitch;
++            Uint32 *d = dp + (size_t)y * dpitch;
++            int x = 0;
++            for (; x + 3 < X8_FB_W; x += 4)
++            {
++               Uint16 p0 = s[x], p1 = s[x + 1], p2 = s[x + 2], p3 = s[x + 3];
++               d[x]     = ((Uint32)(p0 & 0xf800) << 8) | ((Uint32)(p0 & 0x07e0) << 5) | ((Uint32)(p0 & 0x001f) << 3);
++               d[x + 1] = ((Uint32)(p1 & 0xf800) << 8) | ((Uint32)(p1 & 0x07e0) << 5) | ((Uint32)(p1 & 0x001f) << 3);
++               d[x + 2] = ((Uint32)(p2 & 0xf800) << 8) | ((Uint32)(p2 & 0x07e0) << 5) | ((Uint32)(p2 & 0x001f) << 3);
++               d[x + 3] = ((Uint32)(p3 & 0xf800) << 8) | ((Uint32)(p3 & 0x07e0) << 5) | ((Uint32)(p3 & 0x001f) << 3);
++            }
++            for (; x < X8_FB_W; x++)
++            {
++               Uint16 p = s[x];
++               d[x] = ((Uint32)(p & 0xf800) << 8) | ((Uint32)(p & 0x07e0) << 5) | ((Uint32)(p & 0x001f) << 3);
++            }
++         }
++      }
++      else
++      {
++         const Uint32 *sp = (const Uint32*)src->pixels;
++         int spitch = src->pitch >> 2;
++         int y;
++         for (y = 0; y < X8_FB_H; y++)
++         {
++            const Uint32 *s = sp + (size_t)y * spitch;
++            Uint32 *d = dp + (size_t)y * dpitch;
++            memcpy(d, s, X8_FB_W * sizeof(Uint32));
++         }
++      }
++   }
++
++   if (SDL_MUSTLOCK(dst))
++      SDL_UnlockSurface(dst);
++   {
++      double t_conv = perf ? x8_now_ms() : 0.0;
++      SDL_Flip(dst);
++      if (perf)
++         x8_perf_sample(t_start, t_conv, x8_now_ms());
++   }
++}
++#endif
++
+ /* Image interpolation START */
+ 
+ static void sdl_rs90_scale_frame16_integer(sdl_rs90_video_t *vid,
+@@ -718,6 +888,13 @@
+    if (vid->osd_font)
+       bitmapfont_free_lut(vid->osd_font);
+ 
++#if defined(X8)
++   if (vid->screen)
++      SDL_FreeSurface(vid->screen);
++   vid->screen = NULL;
++   vid->display = NULL;
++#endif
++
+    free(vid);
+ }
+ 
+@@ -868,6 +1045,34 @@
+    vid->ff_frame_time_min = 16667;
+ #endif
+ 
++#if defined(X8)
++   vid->display = SDL_SetVideoMode(
++         SDL_RS90_WIDTH, SDL_RS90_HEIGHT, 32,
++         SDL_HWSURFACE | SDL_FULLSCREEN);
++   if (!vid->display || vid->display->format->BytesPerPixel != 4)
++   {
++      RARCH_ERR("[SDL1/X8] Failed to init 320x240 32bpp surface: %s.\n", SDL_GetError());
++      goto error;
++   }
++   RARCH_LOG("[SDL1/X8] display %dx%d %dbpp flags=%08x pitch=%d\n",
++         vid->display->w, vid->display->h,
++         vid->display->format->BitsPerPixel,
++         vid->display->flags, vid->display->pitch);
++   vid->screen = SDL_CreateRGBSurface(
++         SDL_SWSURFACE, SDL_RS90_WIDTH, SDL_RS90_HEIGHT,
++         video->rgb32 ? 32 : 16,
++         video->rgb32 ? vid->display->format->Rmask : 0x0000f800,
++         video->rgb32 ? vid->display->format->Gmask : 0x000007e0,
++         video->rgb32 ? vid->display->format->Bmask : 0x0000001f,
++         0);
++   if (!vid->screen)
++   {
++      RARCH_ERR("[SDL1/X8] Failed to create software surface: %s.\n", SDL_GetError());
++      goto error;
++   }
++   SDL_FillRect(vid->display, NULL, 0);
++   x8_init_tables(vid->display->format);
++#else
+    vid->screen = SDL_SetVideoMode(
+          SDL_RS90_WIDTH, SDL_RS90_HEIGHT,
+          video->rgb32 ? 32 : 16,
+@@ -878,6 +1083,7 @@
+       RARCH_ERR("[SDL1] Failed to init SDL surface: %s.\n", SDL_GetError());
+       goto error;
+    }
++#endif
+ 
+    vid->content_width   = SDL_RS90_WIDTH;
+    vid->content_height  = SDL_RS90_HEIGHT;
+@@ -1001,6 +1207,23 @@
+    }
+ 
+    /* Attempt to change video mode */
++#if defined(X8)
++   /* The X8 always renders into the fixed 320x240 shadow surface and
++    * rotates/scales it in x8_present(); do not recreate the SDL mode. */
++   (void)surface_flags;
++   if (unlikely(!vid->screen))
++   {
++      vid->mode_valid = false;
++   }
++   else
++   {
++      if ((vid->frame_padding_x > 0) ||
++          (vid->frame_padding_y > 0))
++         memset(vid->screen->pixels, 0,
++               vid->screen->pitch * vid->screen->h);
++      vid->mode_valid = true;
++   }
++#else
+    vid->screen = SDL_SetVideoMode(
+          SDL_RS90_WIDTH, SDL_RS90_HEIGHT,
+          rgb32 ? 32 : 16,
+@@ -1032,6 +1255,7 @@
+ 
+       vid->mode_valid = true;
+    }
++#endif
+ }
+ 
+ static void sdl_rs90_blit_frame16(sdl_rs90_video_t *vid,
+@@ -1079,7 +1303,7 @@
+     * - Menu is inactive and input 'content' frame
+     *   data is NULL (may happen when e.g. a running
+     *   core skips a frame) */
+-   if (unlikely(!vid))
++   if (unlikely(!vid || (!frame && !vid->menu_active)))
+       return true;
+ 
+    /* If fast forward is currently active, we may
+@@ -1180,7 +1404,11 @@
+    if (SDL_MUSTLOCK(vid->screen))
+       SDL_UnlockSurface(vid->screen);
+ 
++#if defined(X8)
++   x8_present(vid);
++#else
+    SDL_Flip(vid->screen);
++#endif
+ 
+    return true;
+ }

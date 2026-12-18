@@ -2,7 +2,8 @@
 
 This directory is part of the working X8 repository (`Hedzin/MiyooCFW`, branch
 `x8-port`). The current image is the **MiyooCFW 2.0 musl rootfs** built by
-`build-miyoo-x8.sh` (see below); the overlay files in `rootfs/` and the
+`build-miyoo-x8.sh` (see below) with the patched upstream MiyooCFW GMenu2X and
+the MACC-rotated `kernel_x8`; the overlay files in `rootfs/` and the
 `build-all.sh` pipeline are the earlier minimal glibc rootfs and are kept for
 reference/fallback.
 
@@ -39,20 +40,89 @@ kernel 6.12 #30 (audio).
 `build-miyoo-x8.sh` is the canonical builder for the current MiyooCFW-rootfs
 SD image: p1 FAT32 BOOT (64 MiB), p2 ext4 rootfs (381 MiB), p3 swap (256 MiB),
 p4 ext4 MAIN (771 MiB). It uses the extracted MiyooCFW 2.0 musl rootfs/MAIN
-trees, the musl-built `GMenu2X_X8` binary, `kernel_x8` and `uboot_x8`; paths
-and partition layout are defined at the top of the script (in the reference
-WSL environment: `/root/miyoo-rootfs-musl`, `/root/miyoo-data-musl`,
-`/root/gmenu2x-musl-stripped`, `/root/kernel_x8`, `/root/x8-clone-test/out/uboot`).
-X8 glue is written into `/etc/inittab`, `/etc/init.d/rcS` and `/etc/main`:
-USB CDC-ACM console, panel/backlight/colmod/gamma restore, and a MiyooCFW-style
-launcher that runs `/mnt/gmenu2x/gmenu2x`; `DejaVuSansCondensed.ttf` is copied
-from `/usr/share/commander` to `/usr/share/fonts/truetype/dejavu/`. Output:
-`x8-miyoo.img`, `x8-miyoo.img.gz`, `p1.fat`, `p2-rootfs.ext4`,
-`p4-data.ext4`, `SHA256SUMS`, `sfdisk-layout.txt`, `e2fsck-*.txt`.
+trees, the musl-built upstream MiyooCFW GMenu2X binary (`gmenu2x-x8-dist`),
+`kernel_x8` and `uboot_x8`; paths and partition layout are defined at the top
+of the script (in the reference WSL environment:
+`/root/miyoo-rootfs-musl`, `/root/miyoo-data-musl`,
+`/root/gmenu2x-x8-dist/gmenu2x`, `/root/kernel_x8`,
+`/root/x8-clone-test/out/uboot/u-boot-sunxi-with-spl.bin`, work dir
+`/root/miyoo-x8-build-v23`).
 
-Reference build of the current image: kernel #14 (`miyoo-battery`),
-`artifacts/images/x8-miyoocfw-20261217/x8-miyoo.img` (sha256
-`160e09baab83b96aaef468cd7fc68dd969466a082b25812a7512271670c66e27`).
+X8 glue written into the image:
+- `/etc/inittab`: mount `/dev/mmcblk1p4` on `/mnt`, `/dev/mmcblk1p1` on `/boot`,
+  swap on `/dev/mmcblk1p3`, `/etc/init.d/rcS`, `/etc/main` respawn on `tty1`
+  and USB CDC-ACM debug shell on `ttyGS0`.
+- `/etc/init.d/rcS`: USB CDC-ACM gadget console; mounts the second user SD
+  card `/dev/mmcblk0p1` (SDC0, 1-bit PF1-PF3) at `/mnt/user` and mirrors
+  `/mnt/user/roms/<SYS>` into `/mnt/roms` via symlinks (existing directories
+  get per-file links, missing ones get a directory link); restores
+  `/mnt/.backlight.conf`, `/mnt/.colmod.conf`, `/mnt/.gamma.conf`.
+- `/etc/main`: no `SDL_NOKEYBOARD`; detaches fbcon and runs upstream GMenu2X
+  with logging to `/tmp/gmenu2x.log`.
+- `/mnt/.retroarch/retroarch.cfg`: minimal defaults `video_driver="sdl_rs90"`,
+  `audio_driver="alsa"`, `input_driver="sdl"`, `input_joypad_driver="sdl"`.
+- `/mnt/user`: empty mount point persisted on MAIN when the user card is absent.
+- 320x240 MiyooCFW skins in `/mnt/gmenu2x/skins` are used untouched.
+
+Reference build of the current v23 image (kernel v22 with VOL+/-, DTB with
+1-bit `mmc0`, patched upstream GMenu2X): `artifacts/images/x8-miyoocfw-20261218-v23/`
+(`x8-miyoo.img` sha256
+`35884c595c36af17bde1d22c587336f72681f7c1db0ef82349c94e2c6eec0273`). The
+v23 image still contains the stock MiyooCFW RetroArch; the rebuilt RetroArch
+1.22.2 direct-32bpp binary is currently installed on the live SD card and
+kept in `artifacts/retroarch-x8/`.
+
+### Upstream GMenu2X (MiyooCFW) with minimal X8 patch
+
+Current images use the original [`MiyooCFW/gmenu2x`](https://github.com/MiyooCFW/gmenu2x)
+`f11610a` (320x240 UI, original MiyooCFW skins and F1C100S platform code)
+instead of the legacy 800x480 `GMenu2X_X8` fork. The only X8 edits are in
+`patches/gmenu2x-miyoo-x8.patch`:
+- `src/platform/miyoo.h`: `bpp = 32` (XRGB8888 for the MACC-rotated 320x240
+  fb0) and swap device `/dev/mmcblk1p3`;
+- `src/gmenu2x.cpp`: remove `setenv("SDL_FBCON_DONT_CLEAR", "1", 0)` — SDL
+  1.2 fbcon has no double-buffer `flip_address[]` on X8 and `FB_VideoQuit`
+  would `memcpy(NULL, NULL)` on exit.
+
+Build with the X8 musl SDK and MiyooCFW rootfs libraries (SDL, SDL_ttf, SDL_image, PNG, freetype):
+
+```sh
+X8_GMENU2X_SRC=/root/gmenu2x-miyoo-x8 \
+X8_GMENU2X_DIST=/root/gmenu2x-x8-dist \
+X8_GMENU2X_OBJ=/root/gmenu2x-x8-obj \
+bash rootfs-x8/build-gmenu2x.sh
+```
+
+The script applies `patches/gmenu2x-miyoo-x8.patch` if needed and produces
+`gmenu2x` plus `skins/Default` and `translations/` in `X8_GMENU2X_DIST`
+(md5 of the reference binary in the v23 artifacts:
+`51eafe5a0155d0b836fb7f47f3fde343`; rebuilds differ only in build-id/path
+metadata). `mnt/.volume.conf` volume 0..9 is mapped by the kernel compat
+`/dev/miyoo_snd` to the F1C100s HP volume.
+
+### RetroArch 1.22.2 with direct 32bpp X8 output
+
+`patches/retroarch-1.22.2-x8-direct.patch` + `retroarch/sdl_rs90_gfx.c`
+modify `gfx/drivers/sdl_rs90_gfx.c` (and `Makefile.miyoo` with `-DX8=1`):
+`sdl_rs90` renders/scales into a software `vid->screen` (16bpp RGB565), while
+`vid->display = SDL_SetVideoMode(320,240,32, SDL_HWSURFACE|SDL_FULLSCREEN)`
+maps `/dev/fb0` directly; `x8_present()` converts RGB565 -> XRGB8888 with
+bitwise operations in one pass and calls `SDL_Flip()`. The kernel MACC/DRM
+then rotates and pillarboxes the logical 320x240 frame to 640x480 on the
+480x800 panel. `build-retroarch-x8.sh` compiles the patched driver without
+`-flto` (GCC 10.3 LTO ICE) and links against the existing Buildroot build
+tree with the dynamic ARM musl toolchain from
+`buildroot_x8/output-e2e/host/bin/arm-linux-*` (the static SDK binary cannot
+load libretro `.so` cores). The build reproduces the reference binary md5
+`c62643852b56f6933ac8523688e7d394` / sha256
+`c0140cf01679eb8b10ee38d1418dae41b381f42fb307660221422e2baad1b5f1`
+(`artifacts/retroarch-x8/retroarch-1.22.2-x8-direct`). Install it as
+`/mnt/emus/retroarch/retroarch` (stock backup:
+`retroarch.stock-miyoo`); tested config:
+`audio_driver=alsa`, `audio_device=hw:0,0`, `audio_out_rate=32000`,
+`audio_latency=128`, `video_driver=sdl_rs90`; PicoDrive tested with
+`picodrive_sound_rate=32000` (and `renderer=accurate`, `frameskip=disabled`
+at the moment).
 
 The `buildroot_x8/` submodule is a Buildroot fork with
 `configs/x8_musl_sdk_defconfig` synchronized to the prebuilt
@@ -69,10 +139,11 @@ This `build-all.sh` pipeline is the earlier minimal glibc rootfs build
 
 - `uboot_x8/` — `Hedzin/uboot_x8`, branch `x8`, gitlink `d1960099`:
   mainline U-Boot v2023.01 + X8 UART2/SDC1/LCD/video-console support;
-- `kernel_x8/` — `Hedzin/kernel_x8`, branch `x8`, gitlink `ad54a5a31`:
-  mainline Linux 6.12 + X8 display/input/power/audio support;
-- `GMenu2X_X8/` — `Hedzin/GMenu2X_X8`, branch `x8-port`, gitlink `8459002`:
-  X8 frontend;
+- `kernel_x8/` — `Hedzin/kernel_x8`, branch `x8` (current gitlink
+  `e847614cb`): mainline Linux 6.12 + X8 display/MACC/input/power/audio
+  support;
+- `GMenu2X_X8/` — `Hedzin/GMenu2X_X8`, branch `x8-port` (current
+  gitlink `2703fe1`): legacy 800x480 X8 frontend;
 - `rootfs-x8/` — overlay, boot configs (`boot/extlinux.conf`,
   `boot/options.cfg`), BusyBox 1.36.1 config (`configs/busybox.config`) and
   build scripts.
@@ -105,10 +176,12 @@ supports `X8_SKIP_UBOOT=1`, `X8_SKIP_KERNEL=1`, `X8_SKIP_BUSYBOX=1`,
   fixed-address `bootz` command.
 - `build-kernel.sh` — builds the current `kernel_x8` (`x8_defconfig`) into
   `out/kernel/` (`zImage`, `suniv-f1c100s-x8.dtb`, `kernel.config`,
-  `SHA256SUMS`). For the current `ad54a5a31` kernel the DTB sha256 is
-  `05bc44a38a8a987a01f16dbacb541b5e79229e7417a98d419fe52972e0f7f741`
-  (kernel #14); the older `audio-r30` DTB `3b5446f7…` was for
-  `0523d7bd5`.
+  `SHA256SUMS`). For the legacy `ad54a5a31` kernel (kernel #14) used by this
+  glibc pipeline the DTB sha256 was
+  `05bc44a38a8a987a01f16dbacb541b5e79229e7417a98d419fe52972e0f7f741`; the
+  older `audio-r30` DTB `3b5446f7…` was for `0523d7bd5`. The current
+  `e847614cb` kernel adds MACC rotation and MiyooCFW compatibility (reference
+  DTB: `artifacts/linux-macc/x8-kdrv-v23.dtb`).
 - `build-busybox.sh` — builds static ARM BusyBox 1.36.1 from the pinned
   tarball using `configs/busybox.config` into `out/busybox/`.
 - `build-runtime.sh` — builds zlib 1.3.1, libpng 1.6.43, freetype 2.13.2,

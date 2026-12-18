@@ -5,10 +5,10 @@ set -euo pipefail
 
 MIYOO_ROOT=/root/miyoo-rootfs-musl
 MIYOO_DATA=/root/miyoo-data-musl
-GM2X_MUSL=/root/gmenu2x-musl-stripped
+GM2X_MUSL=/root/gmenu2x-x8-dist/gmenu2x
 KERNEL_DIR=/root/kernel_x8
 UBOOT=/root/x8-clone-test/out/uboot/u-boot-sunxi-with-spl.bin
-WORK=/root/miyoo-x8-build
+WORK=/root/miyoo-x8-build-v23
 ROOTFS=$WORK/rootfs
 DATA=$WORK/data
 BOOT=$WORK/boot
@@ -35,6 +35,19 @@ rm -rf "$WORK"
 mkdir -p "$WORK" "$BOOT/extlinux"
 cp -a "$MIYOO_ROOT" "$ROOTFS"
 cp -a "$MIYOO_DATA" "$DATA"
+
+# User-card mount point (persists on MAIN even when the user card is absent).
+mkdir -p "$DATA/user"
+chmod 755 "$DATA/user"
+
+# RetroArch defaults for X8: SDL 1.2 rs90 output (no OpenGL), ALSA, SDL input.
+mkdir -p "$DATA/.retroarch"
+cat > "$DATA/.retroarch/retroarch.cfg" <<'EOR'
+video_driver = "sdl_rs90"
+audio_driver = "alsa"
+input_driver = "sdl"
+input_joypad_driver = "sdl"
+EOR
 
 # --- X8 hardware glue in rootfs ------------------------------------------------
 cat > "$ROOTFS/etc/inittab" <<'EOF'
@@ -96,6 +109,26 @@ if [ -n "$udc" ]; then
     echo "$udc" > "$g/UDC" 2>/dev/null || true
 fi
 
+# User SD card (SDC0, 1-bit on PF1-PF3) is mounted under /mnt/user.
+if [ -b /dev/mmcblk0p1 ]; then
+    mkdir -p /mnt/user
+    mount -t vfat -o utf8,shortname=mixed,noatime,nodiratime /dev/mmcblk0p1 /mnt/user 2>/dev/null || true
+fi
+# Expose user-card ROMs in the standard /mnt/roms selector directories.
+if mountpoint -q /mnt/user && [ -d /mnt/user/roms ]; then
+    for d in NES GB GBC GBA SMD SNES; do
+        [ -d "/mnt/user/roms/$d" ] || continue
+        if [ -d "/mnt/roms/$d" ]; then
+            for f in "/mnt/user/roms/$d"/*; do
+                [ -f "$f" ] || continue
+                ln -sf "$f" "/mnt/roms/$d/${f##*/}"
+            done
+        else
+            ln -sfn "/mnt/user/roms/$d" "/mnt/roms/$d"
+        fi
+    done
+fi
+
 # Restore X8 panel/brightness settings early (same files as MiyooCFW/GMenu2X).
 if [ -r /mnt/.backlight.conf ] && [ -w /sys/class/backlight/backlight/brightness ]; then
     lid=$(/bin/cat /mnt/.backlight.conf 2>/dev/null)
@@ -124,7 +157,6 @@ cat > "$ROOTFS/etc/main" <<'EOF'
 export HOME=/mnt
 export ROOT=/mnt
 export SDL_NOMOUSE=1
-export SDL_NOKEYBOARD=1
 START="${HOME}/autoexec.sh"
 BOOTDIR=/boot
 LOGS=/dev/null
@@ -145,36 +177,18 @@ done
 while :; do
     if [ -x "$HOME/gmenu2x/gmenu2x" ]; then
         cd "$HOME/gmenu2x" || exit 1
-        ./gmenu2x >/dev/null 2>&1
+        ./gmenu2x >>/tmp/gmenu2x.log 2>&1
     fi
     sleep 1
 done
 EOF
 chmod 755 "$ROOTFS/etc/main"
 
-# --- X8 GMenu2X (built with MiyooCFW musl toolchain) --------------------------
+# --- X8 GMenu2X (MiyooCFW upstream + minimal X8 patch, musl) -----------------
 cp "$GM2X_MUSL" "$DATA/gmenu2x/gmenu2x"
 chmod 755 "$DATA/gmenu2x/gmenu2x"
 chown 0:0 "$DATA/gmenu2x/gmenu2x"
-
-# GMenu2X system data: 800x480 skin under a distinct name so the MiyooCFW
-# 320x240 skin in /mnt/gmenu2x/skins/Default does not override it.
-rm -rf "$ROOTFS/usr/share/gmenu2x"
-mkdir -p "$ROOTFS/usr/share/gmenu2x"
-cp -a /root/x8-clone-test/out/deploy/usr/share/gmenu2x/. "$ROOTFS/usr/share/gmenu2x/"
-mv "$ROOTFS/usr/share/gmenu2x/skins/Default" "$ROOTFS/usr/share/gmenu2x/skins/X8"
-sed -i 's/^skin="Default"/skin="X8"/' "$ROOTFS/usr/share/gmenu2x/gmenu2x.conf"
-sed -i 's/^backlightTimeout=.*/backlightTimeout=0/' "$ROOTFS/usr/share/gmenu2x/gmenu2x.conf"
-chmod -R u+rwX,go+rX,go-w "$ROOTFS/usr/share/gmenu2x"
-
-# MiyooCFW ships DejaVuSansCondensed.ttf only under /usr/share/commander;
-# GMenu2X looks for it in the standard DejaVu font directory.
-mkdir -p "$ROOTFS/usr/share/fonts/truetype/dejavu"
-cp -a "$ROOTFS/usr/share/commander/DejaVuSansCondensed.ttf" \
-    "$ROOTFS/usr/share/fonts/truetype/dejavu/DejaVuSansCondensed.ttf"
-chmod 644 "$ROOTFS/usr/share/fonts/truetype/dejavu/DejaVuSansCondensed.ttf"
-ln -sf DejaVuSansCondensed.ttf \
-    "$ROOTFS/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"
+# The 320x240 MiyooCFW skins in $DATA/gmenu2x/skins are used untouched.
 
 # --- Boot partition: our U-Boot/extlinux + kernel 6.12 ------------------------
 cp "$KERNEL_DIR/arch/arm/boot/zImage" "$BOOT/zImage"
@@ -184,7 +198,7 @@ DEFAULT x8
 LABEL x8
   LINUX /zImage
   FDT /suniv-f1c100s-x8.dtb
-  APPEND earlycon=uart8250,mmio32,0x01c25800 keep_bootcon clk_ignore_unused ignore_loglevel deferred_probe_timeout=30 fbcon=rotate:3 root=/dev/mmcblk1p2 rootwait rw
+  APPEND earlycon=uart8250,mmio32,0x01c25800 keep_bootcon clk_ignore_unused ignore_loglevel deferred_probe_timeout=30 root=/dev/mmcblk1p2 rootwait rw
 EOF
 cat > "$BOOT/options.cfg" <<'EOF'
 DEBUG=0

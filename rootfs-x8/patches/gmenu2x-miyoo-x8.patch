@@ -1,0 +1,35 @@
+diff --git a/src/gmenu2x.cpp b/src/gmenu2x.cpp
+index 371c199..9a5d2d7 100644
+--- a/src/gmenu2x.cpp
++++ b/src/gmenu2x.cpp
+@@ -299,7 +299,8 @@ void GMenu2X::main() {
+ 	setKbdLayout(confInt["keyboardLayoutMenu"]);
+ 	setTefix(confInt["tefixMenu"]);
+ 
+-	setenv("SDL_FBCON_DONT_CLEAR", "1", 0);
++	/* X8: SDL fbcon has no double-buffer flip_address[] here, and
++	 * SDL_FBCON_DONT_CLEAR makes its FB_VideoQuit memcpy(NULL, NULL). */
+ 	setenv("SDL_NOMOUSE", "1", 1);
+ 	string prevDateTime = confStr["datetime"];	
+ 	string freshDateTime = get_date_time();
+diff --git a/src/platform/miyoo.h b/src/platform/miyoo.h
+index e4fac68..7e00e6f 100644
+--- a/src/platform/miyoo.h
++++ b/src/platform/miyoo.h
+@@ -72,7 +72,7 @@
+ #define MIYOO_FB0_FILE        "/dev/miyoo_fb0"
+ #define MIYOO_KBD_FILE        "/dev/miyoo_kbd"
+ #define MIYOO_VIR_FILE        "/dev/miyoo_vir"
+-#define MIYOO_SWAP_FILE       "/dev/mmcblk0p3"
++#define MIYOO_SWAP_FILE       "/dev/mmcblk1p3"
+ #define TTS_ENGINE            "espeak"
+ 
+ #define MULTI_INT
+@@ -287,6 +287,7 @@ private:
+ 		getTefixHW();
+ 		w = 320;
+ 		h = 240;
++		bpp = 32;
+ 		INFO("MIYOO");
+ 	}
+ 
