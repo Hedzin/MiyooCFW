@@ -1,81 +1,31 @@
-#!/bin/sh
-# X8 frontend launcher, adapted from MiyooCFW /etc/main.
-# Keep the HOME/BOOTDIR/OPTIONS_CFG/autoexec.sh/frontend.active conventions.
-
-HOME=/mnt
-ROMS=/roms
+#!/bin/busybox sh
+# X8 frontend launcher based on MiyooCFW /etc/main.
+# Keeps MiyooCFW HOME/BOOTDIR/autoexec.sh conventions, but uses X8 kernel
+# interfaces (DRM fbdev, evdev, x8 backlight/power) instead of Miyoo modules.
+export HOME=/mnt
+export ROOT=/mnt
+export SDL_NOMOUSE=1
+START="${HOME}/autoexec.sh"
 BOOTDIR=/boot
-FRONTEND=gmenu2x
-export HOME ROMS BOOTDIR FRONTEND
-SDL_NOMOUSE=1
-SDL_NOKEYBOARD=1
-export SDL_NOMOUSE SDL_NOKEYBOARD
-
-START="$HOME/autoexec.sh"
-OPTIONS_CFG="$BOOTDIR/options.cfg"
 LOGS=/dev/null
-GMENU2X_LOGS=/dev/null
-
-if [ -r "$OPTIONS_CFG" ]; then
-    grep -sq DEBUG=1 "$OPTIONS_CFG" && LOGS=/mnt/log.txt
-    grep -sq DEBUG_GMENU2X=1 "$OPTIONS_CFG" && GMENU2X_LOGS=/mnt/log_gmenu2x.txt
-    grep -sq DEBUG=1 "$OPTIONS_CFG" && GMENU2X_LOGS=/mnt/log_gmenu2x.txt
-fi
-
-# Restore last brightness saved by GMenu2X (MiyooCFW convention: 1..10).
-if [ -r "$HOME/.backlight.conf" ] && [ -w /sys/class/backlight/backlight/brightness ]; then
-    lid=$(/bin/busybox cat "$HOME/.backlight.conf" 2>/dev/null)
-    case "$lid" in
-        ''|*[!0-9]*) lid=7 ;;
-    esac
-    [ "$lid" -lt 1 ] && lid=1
-    [ "$lid" -gt 10 ] && lid=10
-    echo "$lid" > /sys/class/backlight/backlight/brightness
-fi
-
-# Restore panel COLMOD (0x55/0x66) and gamma (x8/nds) saved by GMenu2X.
-if [ -r "$HOME/.colmod.conf" ] && [ -w /sys/devices/platform/panel/colmod ]; then
-    val=$(/bin/busybox cat "$HOME/.colmod.conf" 2>/dev/null)
-    case "$val" in
-        0x55|0x66|55|66) echo "$val" > /sys/devices/platform/panel/colmod ;;
-    esac
-fi
-if [ -r "$HOME/.gamma.conf" ] && [ -w /sys/devices/platform/panel/gamma ]; then
-    val=$(/bin/busybox cat "$HOME/.gamma.conf" 2>/dev/null)
-    case "$val" in
-        x8|nds) echo "$val" > /sys/devices/platform/panel/gamma ;;
-    esac
-fi
-
-/bin/busybox mkdir -p /mnt /tmp
 
 # Optional user hook, same convention as MiyooCFW autoexec.sh.
 if [ -x "$START" ] && [ ! -e /tmp/frontend.active ]; then
-    echo "Starting $START" >> "$LOGS"
     . "$START" >> "$LOGS" 2>&1
 fi
 
 # Detach fbcon from /dev/fb0 so late kernel/console messages cannot draw over
-# the directly rendered GMenu2X surface (SDL runs with SDL_NOKEYBOARD/NOMOUSE).
+# the directly rendered GMenu2X surface.
 for v in /sys/class/vtconsole/vtcon*; do
     if [ -w "$v/bind" ]; then
         echo 0 > "$v/bind" 2>/dev/null
     fi
 done
 
-if [ -x "$HOME/gmenu2x/gmenu2x" ]; then
-    echo "Starting GMenu2X" >> "$LOGS"
-    cd "$HOME/gmenu2x" || exit 1
-    if [ "$GMENU2X_LOGS" != "/dev/null" ]; then
-        ./gmenu2x >> "$GMENU2X_LOGS" 2>&1
-    else
-        ./gmenu2x >/dev/null 2>&1
+while :; do
+    if [ -x "$HOME/gmenu2x/gmenu2x" ]; then
+        cd "$HOME/gmenu2x" || exit 1
+        ./gmenu2x >>/tmp/gmenu2x.log 2>&1
     fi
-    echo "GMenu2X exited ($?)" >> "$LOGS"
-else
-    echo "GMenu2X not found at $HOME/gmenu2x/gmenu2x" >> "$LOGS"
-fi
-
-/bin/busybox touch /tmp/frontend.active
-/bin/busybox sleep 2
-exit 0
+    sleep 1
+done

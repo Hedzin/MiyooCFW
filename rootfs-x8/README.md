@@ -1,11 +1,14 @@
 # X8 board rootfs overlay
 
 This directory is part of the working X8 repository (`Hedzin/MiyooCFW`, branch
-`x8-port`). The current image is the **MiyooCFW 2.0 musl rootfs** built by
-`build-miyoo-x8.sh` (see below) with the patched upstream MiyooCFW GMenu2X and
-the MACC-rotated `kernel_x8`; the overlay files in `rootfs/` and the
-`build-all.sh` pipeline are the earlier minimal glibc rootfs and are kept for
-reference/fallback.
+`x8-port`). The canonical image is built by Buildroot from
+`../buildroot_x8/configs/x8_musl_defconfig` (see
+`../buildroot_x8/board/x8/README.md`); `rootfs/` is the X8 rootfs overlay
+used by that build. The overlay `/etc/inittab`, `/etc/init.d/rcS` and
+`/etc/main` match the MiyooCFW 2.0 musl image (`build-miyoo-x8.sh`), with
+`/usr/sbin/x8-firstboot` added to the `sysinit` list for the Buildroot EXT4
+MAIN partition. The `build-*.sh` scripts and `build-miyoo-x8.sh` below are
+kept for reference/fallback.
 
 Minimal rootfs startup files for the X8 port, adapted from MiyooCFW
 `board/miyoo/rootfs` with the same `HOME=/mnt`, `BOOTDIR=/boot`, `ROMS=/roms`,
@@ -30,14 +33,13 @@ Minimal rootfs startup files for the X8 port, adapted from MiyooCFW
 - `sbin/poweroff` and `sbin/reboot` implement sync → remount `/` read-only →
   `busybox poweroff/reboot -f` for the X8 power MCU latch.
 
-Full Buildroot rootfs integration is not wired up yet; the standalone
-WSL/Linux scripts in this directory build the X8 images from repository
-sources (see below). The overlay files match the earlier glibc X8 rootfs on
-kernel 6.12 #30 (audio).
+The Buildroot rootfs integration lives in `../buildroot_x8`
+(`configs/x8_musl_defconfig` + `board/x8/`); the standalone WSL/Linux
+scripts below remain as a reference/fallback pipeline.
 
 ## MiyooCFW 2.0 rootfs image (musl)
 
-`build-miyoo-x8.sh` is the canonical builder for the current MiyooCFW-rootfs
+`build-miyoo-x8.sh` is the reference builder for the earlier MiyooCFW-rootfs
 SD image: p1 FAT32 BOOT (64 MiB), p2 ext4 rootfs (381 MiB), p3 swap (256 MiB),
 p4 ext4 MAIN (771 MiB). It uses the extracted MiyooCFW 2.0 musl rootfs/MAIN
 trees, the musl-built upstream MiyooCFW GMenu2X binary (`gmenu2x-x8-dist`),
