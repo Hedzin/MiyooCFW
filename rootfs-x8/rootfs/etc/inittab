@@ -2,6 +2,7 @@
 ::sysinit:/bin/mount -t proc proc /proc
 ::sysinit:/bin/mkdir -p /dev/pts
 ::sysinit:/bin/mkdir -p /dev/shm
+::sysinit:/bin/mkdir -p /boot /mnt
 ::sysinit:/bin/mount -a
 ::sysinit:/bin/hostname -F /etc/hostname
 ::sysinit:/bin/mount /dev/mmcblk1p4 /mnt -o noatime,nodiratime,exec
