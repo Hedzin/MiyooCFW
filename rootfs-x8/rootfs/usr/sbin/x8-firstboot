@@ -57,6 +57,18 @@ expand_main() {
     return 0
 }
 
+# Swap partition p3 is created by genimage without a filesystem signature.
+if [ -b /dev/mmcblk1p3 ]; then
+    swaptype=""
+    if command -v blkid >/dev/null 2>&1; then
+        swaptype="$(blkid -s TYPE -o value /dev/mmcblk1p3 2>/dev/null)"
+    fi
+    if [ "$swaptype" != "swap" ]; then
+        log "initializing swap on /dev/mmcblk1p3"
+        mkswap /dev/mmcblk1p3 >/dev/null 2>&1 || log "mkswap failed"
+    fi
+fi
+
 if [ ! -b "$PART" ]; then
     log "MAIN partition $PART not found"
     exit 0

@@ -6,8 +6,8 @@
 ::sysinit:/bin/hostname -F /etc/hostname
 ::sysinit:/bin/mount /dev/mmcblk1p4 /mnt -o noatime,nodiratime,exec
 ::sysinit:/bin/mount /dev/mmcblk1p1 /boot -t vfat -o ro,exec,sync,utf8
-::sysinit:/sbin/swapon /dev/mmcblk1p3
 ::sysinit:/usr/sbin/x8-firstboot
+::sysinit:/sbin/swapon /dev/mmcblk1p3
 ::sysinit:/etc/init.d/rcS
 tty1::respawn:/etc/main
 ttyGS0::respawn:/bin/sh
