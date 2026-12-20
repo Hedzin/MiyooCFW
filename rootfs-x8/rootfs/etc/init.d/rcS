@@ -14,30 +14,17 @@ if ! mountpoint -q /run; then
     mount -t tmpfs -o size=4m,mode=755 tmpfs /run 2>/dev/null
 fi
 
-# USB CDC-ACM gadget console (COM10) for debugging/management.
+# USB gadget: serial CDC-ACM console (COM10) by default; /mnt/.usbmode can
+# select mtp/serial/hid using the MiyooCFW usb-mode script.
+export HOME=/mnt
 mkdir -p /sys/kernel/config
-mount -t configfs configfs /sys/kernel/config 2>/dev/null
-g=/sys/kernel/config/usb_gadget/g1
-if [ ! -d "$g" ]; then
-    mkdir -p "$g" "$g/strings/0x409" "$g/functions/acm.GS0" "$g/configs/c.1"
-    echo 0x1d6b > "$g/idVendor"
-    echo 0x0104 > "$g/idProduct"
-    echo X8 > "$g/strings/0x409/manufacturer"
-    echo 'X8 CDC ACM' > "$g/strings/0x409/product"
-    echo 123456 > "$g/strings/0x409/serialnumber"
-    ln -s "$g/functions/acm.GS0" "$g/configs/c.1/acm.GS0"
+mount -t configfs configfs /sys/kernel/config 2>/dev/null || true
+USB_MODE=serial
+if [ -r /mnt/.usbmode ]; then
+    . /mnt/.usbmode
+    [ -n "$USB_MODE" ] || USB_MODE=serial
 fi
-i=0
-udc=''
-while [ "$i" -lt 20 ]; do
-    udc=$(ls /sys/class/udc/ 2>/dev/null | head -1)
-    [ -n "$udc" ] && break
-    i=$((i + 1))
-    sleep 1
-done
-if [ -n "$udc" ]; then
-    echo "$udc" > "$g/UDC" 2>/dev/null || true
-fi
+/usr/bin/usb-mode "$USB_MODE" >/tmp/usb-mode.log 2>&1 || true
 
 # User SD card (SDC0, 1-bit on PF1-PF3) is mounted under /mnt/user.
 if [ -b /dev/mmcblk0p1 ]; then
