@@ -27,11 +27,18 @@ Minimal rootfs startup files for the X8 port, adapted from MiyooCFW
   `DEBUG_GMENU2X=1`, `HOTKEY_CUSTOM=1`) for logging/hotkeys.
 - `mnt/.volume.conf` is the MiyooCFW-compatible saved volume level (0..9,
   default `7`). GMenu2X restores it at startup and keeps it in sync from
-  `Settings > Audio volume` and the X8 VOL+/VOL− keys, driving the mainline
-  F1C100s codec headphone volume through the kernel OSS mixer (`/dev/mixer`,
-  `ALTPCM`; kernel 6.12 #30 with ALSA + `SND_MIXER_OSS`/`SND_PCM_OSS`).
-  SDL 1.2.15 is built with OSS audio (`/dev/dsp`) so SDL applications and
-  emulators output sound as well.
+  `Settings > Audio volume` and X8 VOL+/VOL− keys; both GMenu2X and
+  `miyoo-daemon` use `/dev/miyoo_snd` ioctls, which `x8_miyoo_compat` maps to
+  the mainline F1C100s codec headphone volume. Raw X8 VOL+/VOL− keys are
+  handled directly in `x8-input` (`x8_miyoo_volume_step`). SDL 1.2.15 is built
+  with OSS audio (`/dev/dsp`) so SDL applications and emulators output sound.
+  `.backlight.conf` (1..10) is applied to
+  `/sys/class/backlight/backlight/brightness` by GMenu2X/daemon.
+- OSD: GMenu2X contains upstream SDL popup OSD (`setVolume`/`setBacklight`
+  with `popup=true`), triggered on Miyoo by SELECT+L1/R1, but on X8 those
+  keys share one ADC ladder and the combo is physically impossible; the
+  `miyoo-daemon` `MIYOO_FB0_PUT_OSD` ioctl is a no-op in both upstream Miyoo
+  kernel and X8 compat. There is no graphical OSD in the current image.
 - `sbin/poweroff` and `sbin/reboot` implement sync → remount `/` read-only →
   `busybox poweroff/reboot -f` for the X8 power MCU latch.
 
