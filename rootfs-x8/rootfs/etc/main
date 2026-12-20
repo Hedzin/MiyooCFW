@@ -22,6 +22,13 @@ for v in /sys/class/vtconsole/vtcon*; do
     fi
 done
 
+# Boot logo animation (MiyooCFW convention; BOOT_LOGO=0 in options.cfg disables).
+if [ -x /usr/bin/boot-logo ] && [ ! -e /tmp/bootlogo.done ] && \
+   ! grep -sq 'BOOT_LOGO=0' "$BOOTDIR/options.cfg"; then
+    /usr/bin/boot-logo >>/tmp/gmenu2x.log 2>&1 || true
+    touch /tmp/bootlogo.done
+fi
+
 while :; do
     if [ -x "$HOME/gmenu2x/gmenu2x" ]; then
         cd "$HOME/gmenu2x" || exit 1
