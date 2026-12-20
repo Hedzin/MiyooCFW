@@ -21,8 +21,10 @@ Minimal rootfs startup files for the X8 port, adapted from MiyooCFW
   read-only FAT boot partition at `/boot`, and configures the USB CDC-ACM
   gadget before init starts the frontend.
 - `etc/main` restores backlight brightness, runs optional `/mnt/autoexec.sh`,
-  detaches fbcon from `/dev/fb0`, starts `/mnt/gmenu2x/gmenu2x`, and uses
-  `/boot/options.cfg` (`DEBUG=1`, `DEBUG_GMENU2X=1`) for logging.
+  detaches fbcon from `/dev/fb0`, starts `/usr/bin/daemon` (MiyooCFW hotkeys,
+  volume/backlight, screenshots, battery warning) once, starts
+  `/mnt/gmenu2x/gmenu2x`, and uses `/boot/options.cfg` (`DEBUG=1`,
+  `DEBUG_GMENU2X=1`, `HOTKEY_CUSTOM=1`) for logging/hotkeys.
 - `mnt/.volume.conf` is the MiyooCFW-compatible saved volume level (0..9,
   default `7`). GMenu2X restores it at startup and keeps it in sync from
   `Settings > Audio volume` and the X8 VOL+/VOL− keys, driving the mainline

@@ -29,6 +29,11 @@ if [ -x /usr/bin/boot-logo ] && [ ! -e /tmp/bootlogo.done ] && \
     touch /tmp/bootlogo.done
 fi
 
+# MiyooCFW daemon: volume/backlight hotkeys, screenshots, app kill, battery warning.
+if [ -x /usr/bin/daemon ] && ! pgrep -x daemon >/dev/null 2>&1; then
+    /usr/bin/daemon >/dev/null 2>&1
+fi
+
 while :; do
     if [ -x "$HOME/gmenu2x/gmenu2x" ]; then
         cd "$HOME/gmenu2x" || exit 1
